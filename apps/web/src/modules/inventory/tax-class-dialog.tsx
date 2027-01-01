@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import {
   Alert,
   Button,
+  Checkbox,
   Field,
   FieldLabel,
   Input,
@@ -146,8 +147,7 @@ export function TaxClassDialog({
         </Field>
         {record && !record.managedKind && (
           <label>
-            <input
-              type="checkbox"
+            <Checkbox
               checked={active}
               onChange={(event) => setActive(event.currentTarget.checked)}
               disabled={mutation.pending}

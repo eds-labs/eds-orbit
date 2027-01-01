@@ -1,8 +1,17 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Modal } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Modal,
+  Select,
+  Textarea,
+} from "@/components/ui/primitives";
 import { ApiError, useMutation } from "@/lib/api";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import {
   locationZones,
   saveStockLocation,
@@ -172,12 +181,11 @@ export function WarehouseEditor({
         if (!mutation.pending) onClose();
       }}
     >
-      <form className="grid gap-3" onSubmit={(event) => void submit(event)}>
-        <fieldset disabled={mutation.pending} className="grid min-w-0 gap-3">
+      <form className="grid gap-[var(--ods-space-12)]" onSubmit={(event) => void submit(event)}>
+        <fieldset disabled={mutation.pending} className="grid min-w-0 gap-[var(--ods-space-12)]">
           <label className="field-label">
             {L("Nummer", "Code")}
-            <input
-              className="input"
+            <Input
               name="code"
               required
               maxLength={80}
@@ -186,8 +194,7 @@ export function WarehouseEditor({
           </label>
           <label className="field-label">
             {L("Name", "Name")}
-            <input
-              className="input"
+            <Input
               name="name"
               required
               maxLength={160}
@@ -198,8 +205,7 @@ export function WarehouseEditor({
             <>
               <label className="field-label">
                 {L("Typ", "Type")}
-                <select
-                  className="input"
+                <Select
                   name="type"
                   defaultValue={warehouseRecord?.type ?? "standard"}
                 >
@@ -208,12 +214,11 @@ export function WarehouseEditor({
                       {warehouseTypeName(type, L)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="field-label">
                 {L("Standort", "Site")}
-                <input
-                  className="input"
+                <Input
                   name="siteLabel"
                   maxLength={160}
                   defaultValue={warehouseRecord?.siteLabel ?? ""}
@@ -221,8 +226,7 @@ export function WarehouseEditor({
               </label>
               <label className="field-label">
                 {L("Adresse", "Address")}
-                <textarea
-                  className="input"
+                <Textarea
                   name="address"
                   maxLength={1000}
                   defaultValue={warehouseRecord?.address ?? ""}
@@ -233,8 +237,7 @@ export function WarehouseEditor({
             <>
               <label className="field-label">
                 {L("Übergeordneter Platz", "Parent location")}
-                <select
-                  className="input"
+                <Select
                   name="parentId"
                   defaultValue={location?.parentId ?? ""}
                 >
@@ -246,12 +249,11 @@ export function WarehouseEditor({
                         {code} · {name}
                       </option>
                     ))}
-                </select>
+                </Select>
               </label>
               <label className="field-label">
                 {L("Zone", "Zone")}
-                <select
-                  className="input"
+                <Select
                   name="zone"
                   defaultValue={location?.zone ?? ""}
                 >
@@ -261,12 +263,11 @@ export function WarehouseEditor({
                       {locationZoneName(zone, L)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="field-label">
                 {L("Barcode", "Barcode")}
-                <input
-                  className="input"
+                <Input
                   name="barcode"
                   maxLength={120}
                   defaultValue={location?.barcode ?? ""}
@@ -274,8 +275,7 @@ export function WarehouseEditor({
               </label>
               <label className="field-label">
                 {L("Volumen (l)", "Volume (L)")}
-                <input
-                  className="input"
+                <Input
                   name="volumeLitres"
                   type="number"
                   step="0.000001"
@@ -286,8 +286,7 @@ export function WarehouseEditor({
               </label>
               <label className="field-label">
                 {L("Maximalgewicht (kg)", "Maximum weight (kg)")}
-                <input
-                  className="input"
+                <Input
                   name="maxWeightKg"
                   type="number"
                   step="0.000001"
@@ -297,16 +296,14 @@ export function WarehouseEditor({
                 />
               </label>
               <label>
-                <input
-                  type="checkbox"
+                <Checkbox
                   name="saleEnabled"
                   defaultChecked={location?.saleEnabled ?? true}
                 />{" "}
                 {L("Für Verkauf freigegeben", "Enabled for sales")}
               </label>
               <label>
-                <input
-                  type="checkbox"
+                <Checkbox
                   name="reservationEnabled"
                   defaultChecked={location?.reservationEnabled ?? true}
                 />{" "}
@@ -318,8 +315,7 @@ export function WarehouseEditor({
             </>
           )}
           <label>
-            <input
-              type="checkbox"
+            <Checkbox
               name="active"
               defaultChecked={record?.active ?? true}
             />{" "}
@@ -327,10 +323,7 @@ export function WarehouseEditor({
           </label>
         </fieldset>
         {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={mutation.pending}>
-            {L("Speichern", "Save")}
-          </Button>
+        <FormActions>
           <Button
             variant="outline"
             type="button"
@@ -339,7 +332,10 @@ export function WarehouseEditor({
           >
             {L("Abbrechen", "Cancel")}
           </Button>
-        </div>
+          <Button type="submit" disabled={mutation.pending}>
+            {L("Speichern", "Save")}
+          </Button>
+        </FormActions>
       </form>
     </Modal>
   );

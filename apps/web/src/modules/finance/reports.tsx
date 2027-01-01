@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/ui/date-field";
 import { useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Download, Printer } from "lucide-react";
@@ -6,8 +7,9 @@ import { useResource } from "@/lib/api";
 import {
   Alert,
   Button,
+  Checkbox,
   Empty,
-  Input,
+  Select,
   Skeleton,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -148,8 +150,7 @@ function ExportSection({
       </div>
       <div className="finance-body">
         <label className="settings-check">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={custom}
             onChange={(e) => setCustom(e.target.checked)}
           />
@@ -157,24 +158,20 @@ function ExportSection({
         </label>
         {custom && (
           <div className="finance-grid">
-            <label>
-              <span>{r.from}</span>
-              <Input
-                id="finance-export-from"
-                type="date"
-                value={range.from}
-                onChange={(e) => setRange({ ...range, from: e.target.value })}
-              />
-            </label>
-            <label>
-              <span>{r.to}</span>
-              <Input
-                id="finance-export-to"
-                type="date"
-                value={range.to}
-                onChange={(e) => setRange({ ...range, to: e.target.value })}
-              />
-            </label>
+            <DateField
+              label={r.from}
+              locale={locale === "de" ? "de" : "en"}
+              id="finance-export-from"
+              value={range.from}
+              onChange={(e) => setRange({ ...range, from: e.target.value })}
+            />
+            <DateField
+              label={r.to}
+              locale={locale === "de" ? "de" : "en"}
+              id="finance-export-to"
+              value={range.to}
+              onChange={(e) => setRange({ ...range, to: e.target.value })}
+            />
           </div>
         )}
         <ul className="settings-rows">
@@ -592,9 +589,8 @@ export function FinanceReports() {
       >
         <div className="finance-period finance-noprint">
           <label htmlFor="finance-reports-year">{r.year}</label>
-          <select
+          <Select
             id="finance-reports-year"
-            className="input"
             value={year}
             onChange={(e) =>
               router.replace(
@@ -612,7 +608,7 @@ export function FinanceReports() {
                 {y}
               </option>
             ))}
-          </select>
+          </Select>
           <Button variant="outline" onClick={() => window.print()}>
             <Printer aria-hidden size={14} />
             {r.print}

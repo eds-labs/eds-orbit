@@ -366,7 +366,7 @@ export function ArticleStockPlanning({
                       )}
                     </p>
                   )}
-                  <dl className="grid gap-3 sm:grid-cols-2">
+                  <dl className="grid gap-[var(--ods-space-12)] sm:grid-cols-2">
                     {[
                       [L("Freier Bestand", "Free stock"), amount(result.free)],
                       [
@@ -472,7 +472,7 @@ export function ArticleStockPlanning({
                         {L("Offener Vorschlag", "Open proposal")} ·{" "}
                         {amount(proposal.quantity)}
                       </p>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                         {purchasingWrite && !purchasePath && (
                           <Button
                             type="button"
@@ -611,7 +611,7 @@ export function ArticleStockPlanning({
                   >
                     <h3>{L("Dispositionsregeln", "Replenishment policy")}</h3>
                     <fieldset
-                      className="grid gap-3 sm:grid-cols-2"
+                      className="grid gap-[var(--ods-space-12)] sm:grid-cols-2"
                       disabled={pending || !query.fresh}
                     >
                       {fields.map(([name, de, en, min]) => (

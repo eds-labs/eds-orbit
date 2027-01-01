@@ -1,7 +1,7 @@
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
-  gap: 8px 16px;
+  gap: var(--ods-space-8) var(--ods-space-16);
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -12,7 +12,7 @@
 }
 
 .fields dd {
-  margin: 3px 0 0;
+  margin: var(--ods-length-3) 0 0;
 }
 
 .address {
@@ -21,8 +21,8 @@
 
 .line {
   display: grid;
-  gap: 8px;
-  padding-block: 10px;
+  gap: var(--ods-space-8);
+  padding-block: var(--ods-length-10);
   border-block-end: 1px solid var(--border);
   overflow-wrap: anywhere;
 }

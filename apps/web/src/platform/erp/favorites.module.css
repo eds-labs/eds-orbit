@@ -2,7 +2,7 @@
 .list {
   display: grid;
   align-items: start;
-  gap: 4px;
+  gap: var(--ods-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -10,12 +10,12 @@
 
 .cards {
   grid-template-columns: repeat(auto-fill, minmax(min(224px, 100%), 1fr));
-  gap: 8px;
+  gap: var(--ods-space-8);
 }
 
 .item {
   min-width: 0;
-  border-radius: var(--radius, 8px);
+  border-radius: var(--radius, var(--ods-space-8));
 }
 
 .cards .item {
@@ -27,18 +27,18 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  padding-inline-end: 2px;
+  padding-inline-end: var(--ods-space-2);
 }
 
 /* Favorite links / Current page and unavailable items */
 .open {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ods-space-8);
   min-width: 0;
-  min-height: 36px;
-  padding: 6px 8px;
-  border-radius: var(--radius, 8px);
+  min-height: var(--ods-size-field-default);
+  padding: var(--ods-length-6) var(--ods-space-8);
+  border-radius: var(--radius, var(--ods-space-8));
   color: inherit;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -64,7 +64,7 @@
 
 .cards .open {
   min-height: 52px;
-  padding: 8px 10px;
+  padding: var(--ods-space-8) var(--ods-length-10);
 }
 
 /* Favorite actions / Star, options and rename form */
@@ -80,11 +80,11 @@
 .status,
 .rename {
   display: grid;
-  gap: 4px;
+  gap: var(--ods-space-4);
 }
 
 .options {
-  padding: 4px;
+  padding: var(--ods-space-4);
   border-top: 1px solid var(--border);
 }
 
@@ -100,13 +100,13 @@
 }
 
 .rename {
-  gap: 12px;
+  gap: var(--ods-space-12);
 }
 
 /* Feedback / Status and notes */
 .status {
   justify-items: start;
-  gap: 8px;
+  gap: var(--ods-space-8);
 }
 
 .note {
@@ -122,11 +122,11 @@
   .options button,
   .row button,
   .star {
-    min-height: 44px;
+    min-height: var(--ods-mobile-touch-target);
   }
 
   .row button,
   .star {
-    min-width: 44px;
+    min-width: var(--ods-mobile-touch-target);
   }
 }

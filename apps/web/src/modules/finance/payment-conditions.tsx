@@ -5,7 +5,9 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   Input,
+  Select,
   Skeleton,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -310,8 +312,7 @@ export function PaymentConditions() {
       <div className="settings-form">
         <label>
           <span>{t.kind}</span>
-          <select
-            className="input"
+          <Select
             value={kind}
             onChange={(event) => {
               const next = event.target.value as Kind;
@@ -326,11 +327,10 @@ export function PaymentConditions() {
           >
             <option value="method">{t.method}</option>
             <option value="term">{t.term}</option>
-          </select>
+          </Select>
         </label>
         <label className="settings-check">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={includeArchived}
             onChange={(event) => {
               const next = event.target.checked;
@@ -396,8 +396,7 @@ export function PaymentConditions() {
             {kind === "term" && (
               <>
                 <label className="settings-check">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={draft.installments !== null}
                     onChange={(event) => {
                       setInvalid(null);
@@ -424,12 +423,12 @@ export function PaymentConditions() {
                   {t.installments}
                 </label>
                 {draft.installments && (
-                  <div className="grid gap-3">
+                  <div className="grid gap-[var(--ods-space-12)]">
                     {invalid?.startsWith("installments") && (
                       <Alert kind="error">{t.invalidInstallments}</Alert>
                     )}
                     {draft.installments.map((entry, index) => (
-                      <div className="grid grid-cols-2 gap-3" key={index}>
+                      <div className="grid grid-cols-2 gap-[var(--ods-space-12)]" key={index}>
                         {(["days", "percent"] as const).map((part) => (
                           <label key={part} className="min-w-0">
                             {index + 1}.{" "}
@@ -468,7 +467,7 @@ export function PaymentConditions() {
                         ))}
                       </div>
                     ))}
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                       {draft.installments.length < 12 && (
                         <Button
                           type="button"
@@ -505,8 +504,7 @@ export function PaymentConditions() {
                 )}
                 {!draft.installments && (
                   <label className="settings-check">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={draft.hasDiscount}
                       onChange={(event) =>
                         setDraft({

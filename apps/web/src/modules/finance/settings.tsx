@@ -5,7 +5,9 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   Input,
+  Select,
   Skeleton,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -487,8 +489,7 @@ function Accounts({ t }: { t: FinanceText }) {
               </label>
               <label>
                 <span>{t.accounts.type}</span>
-                <select
-                  className="input"
+                <Select
                   value={account.type}
                   onChange={(e) =>
                     setAccount({ ...account, type: e.target.value })
@@ -499,7 +500,7 @@ function Accounts({ t }: { t: FinanceText }) {
                       {text}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             </fieldset>
             {owner && (
@@ -563,8 +564,7 @@ function Accounts({ t }: { t: FinanceText }) {
               </label>
               <label>
                 <span>{t.accounts.kind}</span>
-                <select
-                  className="input"
+                <Select
                   value={category.kind}
                   onChange={(e) =>
                     setCategory({
@@ -579,12 +579,11 @@ function Accounts({ t }: { t: FinanceText }) {
                       {text}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 <span>{t.accounts.accounts}</span>
-                <select
-                  className="input"
+                <Select
                   required
                   value={category.accountId}
                   onChange={(e) =>
@@ -597,7 +596,7 @@ function Accounts({ t }: { t: FinanceText }) {
                       {a.code} {a.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <Button type="submit" disabled={action.pending}>
                 {t.accounts.addCategory}
@@ -758,8 +757,7 @@ function Currencies({ t }: { t: FinanceText }) {
             <legend>{t.currencies.enabled}</legend>
             {CURRENCIES.map((code) => (
               <label key={code} className="settings-check">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={s.currencies.includes(code)}
                   onChange={() => toggle(code)}
                 />
@@ -770,8 +768,7 @@ function Currencies({ t }: { t: FinanceText }) {
           </fieldset>
           <label>
             <span>{t.currencies.base}</span>
-            <select
-              className="input"
+            <Select
               disabled={!owner}
               value={s.baseCurrency}
               onChange={(e) =>
@@ -783,7 +780,7 @@ function Currencies({ t }: { t: FinanceText }) {
                   {code}
                 </option>
               ))}
-            </select>
+            </Select>
             <small>{t.currencies.baseHint}</small>
           </label>
           <label>
@@ -800,8 +797,7 @@ function Currencies({ t }: { t: FinanceText }) {
           </label>
           <label>
             <span>{t.currencies.source}</span>
-            <select
-              className="input"
+            <Select
               disabled={!owner}
               value={s.fxSource}
               onChange={(e) =>
@@ -816,7 +812,7 @@ function Currencies({ t }: { t: FinanceText }) {
                   {text}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {owner && (
             <Button
@@ -854,8 +850,7 @@ function Currencies({ t }: { t: FinanceText }) {
             </label>
             <label>
               <span>{t.currencies.currency}</span>
-              <select
-                className="input"
+              <Select
                 value={manual.currency}
                 onChange={(e) =>
                   setManual({ ...manual, currency: e.target.value })
@@ -866,7 +861,7 @@ function Currencies({ t }: { t: FinanceText }) {
                     {code}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>{t.currencies.perEur}</span>
@@ -951,8 +946,7 @@ export function AiExtractionForm({
       <fieldset disabled={disabled}>
         <legend>{t.ai.consent}</legend>
         <label className="settings-check">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={enabled}
             aria-describedby="finance-ai-consent-hint"
             onChange={(e) => onToggle(e.target.checked)}

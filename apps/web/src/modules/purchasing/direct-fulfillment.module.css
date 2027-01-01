@@ -15,7 +15,7 @@
 .paging {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--ods-space-8) var(--ods-space-16);
   align-items: center;
 }
 
@@ -31,13 +31,13 @@
 }
 
 .paging {
-  margin-block-start: 12px;
+  margin-block-start: var(--ods-space-12);
 }
 
 .details {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 12px;
+  gap: var(--ods-space-12);
 }
 
 .details dt {
@@ -52,7 +52,7 @@
   min-block-size: 44px;
   display: flex;
   align-items: start;
-  gap: 8px;
+  gap: var(--ods-space-8);
 }
 
 @media (max-width: 760px) {

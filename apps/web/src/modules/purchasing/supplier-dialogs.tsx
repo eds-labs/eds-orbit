@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, type ComponentProps, type FormEvent } from "react";
-import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Modal,
+} from "@/components/ui/primitives";
 import { patch, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { SupplierGroup } from "../../../../../packages/schemas/src/purchasing";
@@ -107,8 +113,7 @@ export function SupplierGroupDialog({
         </label>
         {group && (
           <label>
-            <input
-              type="checkbox"
+            <Checkbox
               checked={active}
               onChange={(event) => setActive(event.target.checked)}
             />{" "}

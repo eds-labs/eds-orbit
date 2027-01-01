@@ -1,7 +1,7 @@
 "use client";
 import { useReducer } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import { Alert, Button, Input, Select } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type {
   Account,
@@ -491,9 +491,8 @@ export function BookingForm({
         <div className="finance-grid">
           <label>
             <span>{r.kind}</span>
-            <select
+            <Select
               id={fid("kind")}
-              className="input"
               value={form.kind}
               onChange={(e) => update({ kind: e.target.value as BookingKind })}
             >
@@ -502,13 +501,12 @@ export function BookingForm({
                   {r.kinds[k]}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             <span>{r.direction}</span>
-            <select
+            <Select
               id={fid("direction")}
-              className="input"
               value={form.direction}
               onChange={(e) =>
                 update({ direction: e.target.value as Direction })
@@ -519,15 +517,14 @@ export function BookingForm({
                   {r.directions[d]}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
 
         <label>
           <span>{r.counterparty}</span>
-          <select
+          <Select
             id={fid("counterparty")}
-            className="input"
             required
             value={form.counterpartyId}
             onChange={(e) => update({ counterpartyId: e.target.value })}
@@ -539,7 +536,7 @@ export function BookingForm({
               </option>
             ))}
             <option value={NEW_COUNTERPARTY}>{r.counterpartyNew}</option>
-          </select>
+          </Select>
           {hint &&
             suggestion?.counterpartyId &&
             suggestion.counterpartyId === form.counterpartyId && (
@@ -592,9 +589,8 @@ export function BookingForm({
           </label>
           <label>
             <span>{r.currency}</span>
-            <select
+            <Select
               id={fid("currency")}
-              className="input"
               value={form.currency}
               onChange={(e) => update({ currency: e.target.value })}
             >
@@ -604,7 +600,7 @@ export function BookingForm({
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             <span>{r.issueDate}</span>
@@ -630,9 +626,8 @@ export function BookingForm({
         {form.kind === "credit_note" && (
           <label>
             <span>{r.creditsInvoice}</span>
-            <select
+            <Select
               id={fid("credits")}
-              className="input"
               value={form.creditsInvoiceId}
               onChange={(e) => update({ creditsInvoiceId: e.target.value })}
             >
@@ -643,7 +638,7 @@ export function BookingForm({
                   {formatMoney(inv.totalMicros, inv.currency, locale)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
 
@@ -692,9 +687,8 @@ export function BookingForm({
                   </label>
                   <label>
                     <span>{r.category}</span>
-                    <select
+                    <Select
                       id={fid(`category-${index}`)}
-                      className="input"
                       value={line.categoryId}
                       onChange={(e) =>
                         setLine(index, { categoryId: e.target.value })
@@ -706,7 +700,7 @@ export function BookingForm({
                           {c.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     {hint &&
                       suggestion?.categoryId &&
                       suggestion.categoryId === line.categoryId && (
@@ -784,9 +778,8 @@ export function BookingForm({
           <div className="finance-grid">
             <label>
               <span>{r.paymentAccount}</span>
-              <select
+              <Select
                 id={fid("account")}
-                className="input"
                 value={form.accountId}
                 onChange={(e) => update({ accountId: e.target.value })}
               >
@@ -796,7 +789,7 @@ export function BookingForm({
                     {a.code} · {a.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>{r.paymentDate}</span>

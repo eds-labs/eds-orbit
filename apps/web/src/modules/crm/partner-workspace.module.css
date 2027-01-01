@@ -7,7 +7,7 @@
 .contextGroup,
 .contextGroup ul {
   display: grid;
-  gap: 8px;
+  gap: var(--ods-space-8);
 }
 
 .contextGroup ul {
@@ -17,31 +17,31 @@
 }
 
 .contextGroup + .contextGroup {
-  margin-block-start: 8px;
+  margin-block-start: var(--ods-space-8);
 }
 
 .contextGroup > span {
-  padding-inline: 8px;
+  padding-inline: var(--ods-space-8);
 }
 
 .moreSections {
   display: grid;
-  gap: 4px;
+  gap: var(--ods-space-4);
   max-inline-size: 24rem;
-  margin-block-end: 16px;
+  margin-block-end: var(--ods-space-16);
 }
 
 .contextSelect {
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .contextButtons {
     display: none;
   }
 
   .contextSelect {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--ods-space-4);
   }
 }

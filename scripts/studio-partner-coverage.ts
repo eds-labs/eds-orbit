@@ -114,6 +114,7 @@ const crmSources = {
   "crm.partner.notes.customer_internal": "customer_internal",
   "crm.partner.notes.supplier_internal": "supplier_internal",
   "crm.partner.history.sales": "sales",
+  "crm.partner.history.commerce": "commerce",
   "crm.partner.history.finance": "finance",
   "crm.partner.history.logistics": "logistics",
   "crm.partner.history.contract": "contracts",

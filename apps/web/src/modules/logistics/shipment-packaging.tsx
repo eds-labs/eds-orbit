@@ -1,7 +1,14 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Loading,
+  Select,
+} from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
 import type {
   LocalizePackaging,
@@ -200,8 +207,7 @@ export function ShipmentPackaging({
                   <fieldset disabled={busy} className="work-stack">
                     <label>
                       {L("Verpackung wählen", "Select packaging")}
-                      <select
-                        className="input"
+                      <Select
                         name="packagingId"
                         required
                         defaultValue={recommended?.id ?? ""}
@@ -214,10 +220,10 @@ export function ShipmentPackaging({
                             {code} · {name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                     <label>
-                      <input type="checkbox" name="manualReviewConfirmed" />{" "}
+                      <Checkbox name="manualReviewConfirmed" />{" "}
                       {L(
                         "Bei manueller Auswahl habe ich Passform und Zuladung geprüft.",
                         "For a manual selection, I checked fit and payload.",
@@ -260,8 +266,7 @@ export function ShipmentPackaging({
                     )}
                     <label>
                       {L("Materialposition", "Material stock position")}
-                      <select
-                        className="input"
+                      <Select
                         required
                         value={position}
                         onChange={(event) => {
@@ -287,14 +292,13 @@ export function ShipmentPackaging({
                             </option>
                           ),
                         )}
-                      </select>
+                      </Select>
                     </label>
                     {selectedPosition?.traceRequired && (
                       <div className="work-stack">
                         <label>
                           {L("Charge oder Serie", "Lot or serial")}
-                          <select
-                            className="input"
+                          <Select
                             name="traceId"
                             required
                             key={`${position}:${traceCursor ?? ""}`}
@@ -314,7 +318,7 @@ export function ShipmentPackaging({
                                 </option>
                               ),
                             )}
-                          </select>
+                          </Select>
                         </label>
                         {traces.loading && <Loading />}
                         {traces.error && (
@@ -355,7 +359,7 @@ export function ShipmentPackaging({
                   </>
                 )}
                 <label>
-                  <input type="checkbox" required />{" "}
+                  <Checkbox required />{" "}
                   {L(
                     "Ich bestätige den physischen Versand mit dieser Verpackung.",
                     "I confirm physical dispatch with this packaging.",
@@ -388,7 +392,7 @@ export function ShipmentPackaging({
               >
                 <fieldset disabled={busy} className="work-stack">
                   <label>
-                    <input type="checkbox" required />{" "}
+                    <Checkbox required />{" "}
                     {L(
                       "Die Sendung wurde storniert und das Material liegt wieder am Lagerplatz.",
                       "The shipment was cancelled and the material is back at its stock position.",

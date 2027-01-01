@@ -10,6 +10,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
@@ -286,7 +287,7 @@ function ReturnsQueue({
   const resultPage = list?.page ?? page;
   const queue = (
     <div className="work-stack min-w-0" data-testid="logistics-returns-list">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end gap-[var(--ods-space-12)]">
         <StudioNativeFilters
           filters={studio ? layout.filters : undefined}
           locale={locale}
@@ -295,9 +296,9 @@ function ReturnsQueue({
             key="q"
             onSubmit={submitSearch}
             role="search"
-            className="flex min-w-0 flex-wrap items-end gap-2"
+            className="flex min-w-0 flex-wrap items-end gap-[var(--ods-space-8)]"
           >
-            <label className="grid gap-1">
+            <label className="grid gap-[var(--ods-space-4)]">
               {L("Retoure oder Originalsendung", "Return or original shipment")}
               <Input
                 type="search"
@@ -311,10 +312,9 @@ function ReturnsQueue({
               {L("Suchen", "Search")}
             </Button>
           </form>
-          <label key="state" className="grid gap-1">
+          <label key="state" className="grid gap-[var(--ods-space-4)]">
             {L("Retourenstatus", "Return status")}
-            <select
-              className="input"
+            <Select
               value={state ?? ""}
               disabled={!canFilter}
               onChange={(event) => {
@@ -331,7 +331,7 @@ function ReturnsQueue({
                   {returnStatus(status, locale)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </StudioNativeFilters>
       </div>
@@ -387,14 +387,13 @@ function ReturnsQueue({
         )}
       </div>
       {list && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-[var(--ods-space-12)]">
           <span role="status">
             {new Intl.NumberFormat(locale).format(list.total)} {title}
           </span>
-          <label className="flex items-center gap-2">
+          <label className="flex items-center gap-[var(--ods-space-8)]">
             {L("Zeilen pro Seite", "Rows per page")}
-            <select
-              className="input"
+            <Select
               value={pageSize}
               onChange={(event) => {
                 setPageSize(Number(event.currentTarget.value));
@@ -404,11 +403,11 @@ function ReturnsQueue({
               {[10, 25, 50, 100].map((size) => (
                 <option key={size}>{size}</option>
               ))}
-            </select>
+            </Select>
           </label>
           {pages > 1 && (
             <nav
-              className="flex flex-wrap items-center gap-2"
+              className="flex flex-wrap items-center gap-[var(--ods-space-8)]"
               aria-label={L("Retourenseiten", "Return pages")}
             >
               <Button
@@ -448,7 +447,7 @@ function ReturnsQueue({
         <ErpPageStar />
       </PageHead>
       {studio && !full && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-[var(--ods-space-8)]">
           <StudioTableTools
             model={studio}
             locale={locale}

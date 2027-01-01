@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Alert, Badge, Input } from "@/components/ui/primitives";
+import { Alert, Badge, Input, Select } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import { CURRENCIES } from "@/platform/ui/money";
 import type {
@@ -155,8 +155,7 @@ export function SupplierProfileControl({
     case "defaultPurchaseCurrency":
       return fieldInput(
         L("Standard-Einkaufswährung", "Default purchase currency"),
-        <select
-          className="input"
+        <Select
           disabled={!canWrite || saving}
           value={values.defaultPurchaseCurrency ?? ""}
           onChange={(event) =>
@@ -169,7 +168,7 @@ export function SupplierProfileControl({
               {currency}
             </option>
           ))}
-        </select>,
+        </Select>,
       );
     case "defaultPaymentTermId":
     case "defaultPaymentMethodId": {
@@ -211,8 +210,7 @@ export function SupplierProfileControl({
     case "active":
       return fieldInput(
         L("Status", "Status"),
-        <select
-          className="input"
+        <Select
           disabled={!canWrite || saving}
           value={values.active ? "active" : "archived"}
           onChange={(event) =>
@@ -221,15 +219,14 @@ export function SupplierProfileControl({
         >
           <option value="active">{L("Aktiv", "Active")}</option>
           <option value="archived">{L("Archiviert", "Archived")}</option>
-        </select>,
+        </Select>,
       );
     case "groupId":
       return (
         <div className={styles.stack}>
           {fieldInput(
             L("Lieferantengruppe", "Supplier group"),
-            <select
-              className="input"
+            <Select
               value={values.groupId ?? ""}
               disabled={!canWrite || saving}
               onChange={(event) =>
@@ -255,7 +252,7 @@ export function SupplierProfileControl({
                   {!group.active && ` · ${L("archiviert", "archived")}`}
                 </option>
               ))}
-            </select>,
+            </Select>,
           )}
           {Boolean(groupError) && (
             <Alert kind="error">{purchasingError(groupError, locale)}</Alert>

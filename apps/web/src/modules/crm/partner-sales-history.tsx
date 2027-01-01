@@ -555,8 +555,7 @@ function SalesHistory({
       <form className={styles.filters} onSubmit={submitFilters}>
         <Field>
           <FieldLabel htmlFor={filterId + "-kind"}>{copy.kind}</FieldLabel>
-          <select
-            className="input"
+          <Select
             id={filterId + "-kind"}
             value={kind}
             onChange={(event) => {
@@ -576,7 +575,7 @@ function SalesHistory({
                   {copy.kinds[value]}
                 </option>
               ))}
-          </select>
+          </Select>
         </Field>
         <Field>
           <FieldLabel htmlFor={filterId + "-q"}>{copy.search}</FieldLabel>

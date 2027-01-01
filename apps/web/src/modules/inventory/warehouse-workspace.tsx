@@ -69,7 +69,7 @@ function LocationTree({
   const children = childrenByParent.get(parent);
   if (!children?.length) return null;
   return (
-    <ul className="grid gap-1 pl-4">
+    <ul className="grid gap-[var(--ods-space-4)] ps-[var(--ods-space-16)]">
       {children.map((location) => (
         <li key={location.id}>
           {select(location)}
@@ -216,7 +216,7 @@ function WarehouseDirectory({
           {L("Lager und Lagerplätze öffnen", "Open warehouses and locations")}
         </Link>
         {data.warehouses.length ? (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-[var(--ods-space-12)] sm:grid-cols-2">
             {data.warehouses.map((entry) => {
               const locations = data.locations.filter(({ warehouseId, active }) => warehouseId === entry.id && active);
               const occupied = locations.filter(({ physicallyOccupied }) => physicallyOccupied).length;
@@ -338,7 +338,7 @@ function WarehouseDirectory({
       <PageHead title={title} description="">
         <ErpPageStar />
       </PageHead>
-      <div className="grid min-w-0 gap-5">
+      <div className="grid min-w-0 gap-[var(--ods-space-20)]">
         {(query.error || mutation.error) && (
           <Alert kind="error">
             {mutation.error ??
@@ -361,7 +361,7 @@ function WarehouseDirectory({
                 "Historical locations with blank or similar keys were kept separate.",
               )}
             </p>
-            <ul className="list-disc pl-5">
+            <ul className="list-disc ps-[var(--ods-space-20)]">
               {data.aliasWarnings.map(({ kind, locationIds }) => (
                 <li key={locationIds.join(",")}>
                   {kind === "blank"
@@ -380,7 +380,7 @@ function WarehouseDirectory({
             </ul>
           </Alert>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-[var(--ods-space-8)]">
           {writable && (
             <Button
               type="button"
@@ -422,7 +422,7 @@ function WarehouseDirectory({
         })}
         {warehouse && (
           <section
-            className="grid min-w-0 gap-4"
+            className="grid min-w-0 gap-[var(--ods-space-16)]"
             aria-labelledby="selected-warehouse"
           >
             <h2 id="selected-warehouse">
@@ -443,7 +443,7 @@ function WarehouseDirectory({
                     ?.name ?? "—",
               }}
             />
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-[var(--ods-space-8)]">
               <Link
                 className="link"
                 href={`${stockHref}?view=stock&warehouseId=${encodeURIComponent(warehouse.id)}`}
@@ -495,7 +495,7 @@ function WarehouseDirectory({
             })}
             {location && (
               <section
-                className="grid min-w-0 gap-3"
+                className="grid min-w-0 gap-[var(--ods-space-12)]"
                 aria-labelledby="selected-location"
               >
                 <h3 id="selected-location">
@@ -522,7 +522,7 @@ function WarehouseDirectory({
                       : L("Nein", "No"),
                   }}
                 />
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                   <Link
                     className="link"
                     href={`${stockHref}?view=stock&warehouseId=${encodeURIComponent(warehouse.id)}&locationId=${encodeURIComponent(location.id)}`}

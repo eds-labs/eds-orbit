@@ -1,11 +1,14 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
+  Checkbox,
   Input,
   Modal,
+  Select,
   Skeleton,
   Textarea,
 } from "@/components/ui/primitives";
@@ -442,15 +445,15 @@ export function FinanceRefundPanel({
             </div>
           </dl>
           {current.intents.length ? (
-            <ul className="m-0 list-none space-y-3 p-0">
+            <ul className="m-0 list-none space-y-[var(--ods-space-12)] p-0">
               {current.intents.map((intent) => (
                 <li
                   key={intent.id}
-                  className="work-stack min-w-0 rounded-lg border p-3"
+                  className="work-stack min-w-0 rounded-lg border p-[var(--ods-space-12)]"
                   data-testid="finance-refund-intent"
                   data-status={intent.status}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-[var(--ods-space-8)]">
                     <FinanceRefundStatus
                       status={intent.status}
                       locale={locale}
@@ -463,13 +466,13 @@ export function FinanceRefundPanel({
                       )}
                     </strong>
                     <time
-                      className="text-sm text-muted-foreground"
+                      className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground"
                       dateTime={intent.updatedAt}
                     >
                       {date.format(new Date(intent.updatedAt))}
                     </time>
                   </div>
-                  <p className="text-sm [overflow-wrap:anywhere]">
+                  <p className="text-[length:var(--ods-font-size-metadata)] [overflow-wrap:anywhere]">
                     {intent.reason}
                   </p>
                   {intent.externalReference && (
@@ -484,14 +487,14 @@ export function FinanceRefundPanel({
                   )}
                   {intent.events.length > 1 && (
                     <details>
-                      <summary className="min-h-11 cursor-pointer py-2">
+                      <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-[var(--ods-space-8)]">
                         {labels.history}
                       </summary>
-                      <ol className="m-0 list-none space-y-2 p-0">
+                      <ol className="m-0 list-none space-y-[var(--ods-space-8)] p-0">
                         {intent.events.map((event) => (
                           <li
                             key={event.id}
-                            className="flex flex-wrap items-baseline gap-2 text-sm [overflow-wrap:anywhere]"
+                            className="flex flex-wrap items-baseline gap-[var(--ods-space-8)] text-[length:var(--ods-font-size-metadata)] [overflow-wrap:anywhere]"
                           >
                             <FinanceRefundStatus
                               status={event.status}
@@ -554,7 +557,7 @@ export function FinanceRefundPanel({
                 onChange={() => setDirty(true)}
               >
                 {description && (
-                  <p className="text-sm text-muted-foreground">{description}</p>
+                  <p className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground">{description}</p>
                 )}
                 {action.kind !== "prepare" && (
                   <strong>
@@ -618,9 +621,8 @@ export function FinanceRefundPanel({
                       </label>
                       <label className="work-stack">
                         <span>{labels.account}</span>
-                        <select
+                        <Select
                           name="accountId"
-                          className="input"
                           defaultValue=""
                           required
                         >
@@ -630,18 +632,17 @@ export function FinanceRefundPanel({
                               {account.code} {account.name}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
-                      <label className="work-stack">
-                        <span>{labels.paidOn}</span>
-                        <Input
-                          name="paidOn"
-                          type="date"
-                          defaultValue={today}
-                          max={today}
-                          required
-                        />
-                      </label>
+                      <DateField
+                        fieldClassName="work-stack"
+                        label={labels.paidOn}
+                        locale={locale}
+                        name="paidOn"
+                        defaultValue={today}
+                        max={today}
+                        required
+                      />
                       {(needRate || baseCurrency !== current.currency) && (
                         <label className="work-stack">
                           <span>{labels.exchangeRate}</span>
@@ -656,12 +657,12 @@ export function FinanceRefundPanel({
                   )}
                   {confirmation && (
                     <label className="support-check">
-                      <input type="checkbox" name="confirmed" required />
+                      <Checkbox name="confirmed" required />
                       {confirmation}
                     </label>
                   )}
                 </fieldset>
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="flex flex-wrap justify-end gap-[var(--ods-space-8)]">
                   <Button
                     type="button"
                     variant="outline"

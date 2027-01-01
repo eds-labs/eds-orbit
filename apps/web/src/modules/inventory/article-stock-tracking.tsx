@@ -723,7 +723,7 @@ export function ArticleStockTracking({
           )}
           {(tracePages.length > 0 || data?.nextTraceCursor) && (
             <nav
-              className="flex flex-wrap gap-2"
+              className="flex flex-wrap gap-[var(--ods-space-8)]"
               aria-label={L(
                 "Chargen- und Serienseiten",
                 "Lot and serial pages",
@@ -761,7 +761,7 @@ export function ArticleStockTracking({
           )}
           {(pages.length > 0 || data?.nextCursor) && (
             <nav
-              className="flex flex-wrap gap-2"
+              className="flex flex-wrap gap-[var(--ods-space-8)]"
               aria-label={L("Seiten der Rückverfolgung", "Tracking pages")}
             >
               {pages.length > 0 && (

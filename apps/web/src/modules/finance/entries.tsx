@@ -9,6 +9,7 @@ import {
   Button,
   Empty,
   Input,
+  Select,
   Skeleton,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -200,9 +201,8 @@ export function FinanceEntries() {
           >
             <label>
               <span>{e.period}</span>
-              <select
+              <Select
                 id="finance-entries-period"
-                className="input"
                 value={filters.period}
                 onChange={(ev) =>
                   navigate({
@@ -215,13 +215,12 @@ export function FinanceEntries() {
                     {e.periods[p]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>{e.account}</span>
-              <select
+              <Select
                 id="finance-entries-account"
-                className="input"
                 value={filters.account}
                 onChange={(ev) => navigate({ account: ev.target.value })}
               >
@@ -231,13 +230,12 @@ export function FinanceEntries() {
                     {a.code} · {a.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>{e.category}</span>
-              <select
+              <Select
                 id="finance-entries-category"
-                className="input"
                 value={filters.category}
                 onChange={(ev) => navigate({ category: ev.target.value })}
               >
@@ -247,13 +245,12 @@ export function FinanceEntries() {
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>{e.costCenter}</span>
-              <select
+              <Select
                 id="finance-entries-cost-center"
-                className="input"
                 value={filters.costCenter}
                 onChange={(ev) => navigate({ costCenter: ev.target.value })}
               >
@@ -263,13 +260,12 @@ export function FinanceEntries() {
                     {c.code} · {c.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>{e.kind}</span>
-              <select
+              <Select
                 id="finance-entries-kind"
-                className="input"
                 value={filters.kind}
                 onChange={(ev) => navigate({ kind: ev.target.value })}
               >
@@ -279,7 +275,7 @@ export function FinanceEntries() {
                     {e.kinds[k]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>{e.search}</span>

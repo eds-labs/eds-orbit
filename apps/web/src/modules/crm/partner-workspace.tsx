@@ -17,13 +17,17 @@ import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
   Button,
+  Checkbox,
   Empty,
+  FieldLabel,
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { ApiError, patch, post, put, useResource } from "@/lib/api";
 import { PageHead } from "@/platform/ui/collection";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import {
   ConfigurableTable,
   RecordTabs,
@@ -267,8 +271,7 @@ function PartnerNavigation<Id extends string>({
       </div>
       <label className={styles.contextSelect}>
         <span className="field-label">{label}</span>
-        <select
-          className="input"
+        <Select
           value={value}
           onChange={(event) => {
             const choice = groups
@@ -278,7 +281,7 @@ function PartnerNavigation<Id extends string>({
           }}
         >
           <PartnerOptions groups={groups} />
-        </select>
+        </Select>
       </label>
     </nav>
   );
@@ -1345,14 +1348,14 @@ function ScopedWorkspace({
     {activeQuickTab === "more" && partner && (
       <label className={styles.moreSections}>
         <span className="field-label">{L("Weitere Partnerabschnitte", "More partner sections")}</span>
-        <select className="input" value={section ?? ""} onChange={(event) => {
+        <Select value={section ?? ""} onChange={(event) => {
           const choice = moreChoices.find(({ id }) => id === event.currentTarget.value);
           if (quickEnabled) transition.run(() => setSection(choice?.id ?? "more"));
           else setSection(choice?.id ?? "more");
         }}>
           <option value="">{L("Abschnitt auswählen", "Choose a section")}</option>
           <PartnerOptions groups={otherGroups} />
-        </select>
+        </Select>
       </label>
     )}
     {partner && showQuickStudio ? <PartnerQuickStudio partner={partner} projectId={project.id} locale={locale} resource={quickLayout} /> : body}
@@ -1538,8 +1541,7 @@ function ScopedWorkspace({
           {studioLayout && (
               <label key="status" className="grid gap-1">
                 {L("Partnerstatus", "Partner status")}
-                <select
-                  className="input"
+                <Select
                   value={view === "blocked" ? "blocked" : status}
                   onChange={(event) => {
                     const value = event.currentTarget.value;
@@ -1553,7 +1555,7 @@ function ScopedWorkspace({
                   <option value="">{L("Alle", "All")}</option>
                   <option value="active">{L("Freigegeben", "Unblocked")}</option>
                   <option value="blocked">{L("Gesperrt", "Blocked")}</option>
-                </select>
+                </Select>
               </label>
           )}
           </StudioNativeFilters>
@@ -1675,31 +1677,30 @@ function ScopedWorkspace({
           }}
         >
           {feedback}
-          <form className="space-y-3" onSubmit={create}>
-            <label className="grid gap-1">
+          <form className="work-stack" onSubmit={create}>
+            <FieldLabel className="grid gap-ods-8">
               {L("Name", "Name")}
               <Input name="name" required maxLength={160} />
-            </label>
-            <label className="grid gap-1">
+            </FieldLabel>
+            <FieldLabel className="grid gap-ods-8">
               {L("Typ", "Type")}
-              <select
-                name="kind"
-                className="min-h-11 rounded border border-border bg-background px-2"
-              >
+              <Select name="kind">
                 <option value="business">{kindLabel("business")}</option>
                 <option value="person">{kindLabel("person")}</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" name="confirmDistinct" />
+              </Select>
+            </FieldLabel>
+            <FieldLabel className="flex items-center gap-ods-8">
+              <Checkbox name="confirmDistinct" />
               {L(
                 "Eigenständiger Partner trotz Namensgleichheit",
                 "Separate partner despite matching name",
               )}
-            </label>
-            <Button type="submit" disabled={saving}>
-              {L("Anlegen", "Create")}
-            </Button>
+            </FieldLabel>
+            <FormActions>
+              <Button type="submit" loading={saving}>
+                {L("Anlegen", "Create")}
+              </Button>
+            </FormActions>
           </form>
         </Modal>
       )}

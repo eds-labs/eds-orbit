@@ -1,6 +1,6 @@
 .stack {
   display: grid;
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-inline-size: 0;
   align-content: start;
 }
@@ -12,12 +12,12 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: var(--ods-length-6) var(--ods-length-10);
   min-inline-size: 0;
 }
 
 .chip {
-  gap: 5px;
+  gap: var(--ods-length-5);
   overflow-wrap: anywhere;
 }
 
@@ -27,7 +27,7 @@
 }
 
 .chips {
-  gap: 4px 8px;
+  gap: var(--ods-space-4) var(--ods-space-8);
   list-style: none;
   padding: 0;
   margin: 0;
@@ -66,23 +66,23 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-inline-size: 0;
 }
 
 .classification {
   display: grid;
-  gap: 12px;
-  padding: 12px;
+  gap: var(--ods-space-12);
+  padding: var(--ods-space-12);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--ods-space-8);
   margin: 0;
   min-inline-size: 0;
 }
 
 .classification legend {
-  margin-inline: 2px;
-  padding-inline: 4px;
+  margin-inline: var(--ods-space-2);
+  padding-inline: var(--ods-space-4);
 }
 
 .classification button,
@@ -94,9 +94,9 @@
 .filter {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-inline-size: 0;
-  padding-block: 10px;
+  padding-block: var(--ods-length-10);
 }
 
 .description {

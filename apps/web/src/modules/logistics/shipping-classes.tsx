@@ -1,6 +1,13 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Loading,
+  Select,
+} from "@/components/ui/primitives";
 import { ApiError, patch, post, useResource } from "@/lib/api";
 import type { ShippingClass } from "../../../../../packages/schemas/src/logistics-shipping-classes.ts";
 
@@ -84,11 +91,11 @@ function ShippingClassForm({ path, row, L, cancel, saved }: {
         {!row && <label>{L("Code", "Code")} <Input name="code" required maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*" /></label>}
         <label>{L("Name", "Name")} <Input name="name" required maxLength={120} defaultValue={row?.name} /></label>
         <label>{L("Art", "Kind")}{" "}
-          <select className="input" name="kind" defaultValue={row?.kind ?? "standard"}>
+          <Select name="kind" defaultValue={row?.kind ?? "standard"}>
             {Object.entries(shippingKinds).map(([kind, [de, en]]) => <option key={kind} value={kind}>{L(de, en)}</option>)}
-          </select>
+          </Select>
         </label>
-        {row && <label><input type="checkbox" name="active" defaultChecked={row.active} /> {L("Aktiv", "Active")}</label>}
+        {row && <label><Checkbox name="active" defaultChecked={row.active} /> {L("Aktiv", "Active")}</label>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit">{L("Versandklasse speichern", "Save shipping class")}</Button>
           <Button type="button" variant="outline" onClick={cancel}>{L("Abbrechen", "Cancel")}</Button>

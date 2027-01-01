@@ -1,6 +1,7 @@
 "use client";
+import { DateField } from "@/components/ui/date-field";
 import { useState } from "react";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import { Alert, Button, Input, Select } from "@/components/ui/primitives";
 import type { Account, Invoice } from "./api";
 import {
   amountMicros,
@@ -271,9 +272,8 @@ export function PaymentFormView({
         <div className="finance-grid">
           <label>
             <span>{p.account}</span>
-            <select
+            <Select
               id={fid("account")}
-              className="input"
               value={form.accountId}
               onChange={(e) => update({ accountId: e.target.value })}
             >
@@ -283,18 +283,16 @@ export function PaymentFormView({
                   {a.code} · {a.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
-          <label>
-            <span>{p.date}</span>
-            <Input
-              id={fid("date")}
-              type="date"
-              required
-              value={form.date}
-              onChange={(e) => update({ date: e.target.value })}
-            />
-          </label>
+          <DateField
+            label={p.date}
+            locale={locale === "de" ? "de" : "en"}
+            id={fid("date")}
+            required
+            value={form.date}
+            onChange={(e) => update({ date: e.target.value })}
+          />
           <label>
             <span>
               {p.amount} ({currency})

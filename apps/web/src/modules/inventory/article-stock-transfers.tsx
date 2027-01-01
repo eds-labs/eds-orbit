@@ -271,7 +271,7 @@ export function ArticleStockTransfers({
                 <ul className="[overflow-wrap:anywhere]">
                   {review.details.map((detail, index) => <li key={index}>{detail}</li>)}
                 </ul>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                   <Button type="button" onClick={confirm} disabled={pending || !canWrite}>
                     {uncertain ? l("Erneut bestätigen", "Retry confirmation") : l("Buchung bestätigen", "Confirm booking")}
                   </Button>
@@ -312,14 +312,14 @@ export function ArticleStockTransfers({
                           )}
                           {transfer.mode === "transit" && <p>{l("Empfangen", "Received")} {amount(transfer.received)} · {l("In Umlagerung", "In transit")} {amount(remaining)} · {l("Zurückgeführt", "Returned")} {amount(transfer.returned)}</p>}
                           {canWrite && availableActions.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
+                            <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                               {availableActions.map((name) => <Button key={name} type="button" variant="outline" onClick={() => loadAction(transfer, name)}>{labels[name]}</Button>)}
                             </div>
                           )}
                         </article>
                       );
                     })}
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                       {cursor && <Button type="button" variant="outline" onClick={() => setCursor("")}>{l("Neueste anzeigen", "Show latest")}</Button>}
                       {transfers.fresh?.nextCursor && <Button type="button" variant="outline" onClick={() => setCursor(transfers.fresh?.nextCursor ?? "")}>{l("Ältere anzeigen", "Show older")}</Button>}
                     </div>
@@ -394,7 +394,7 @@ export function ArticleStockTransfers({
                         {l("Grund", "Reason")}
                         <Input name="reason" required maxLength={500} />
                       </label>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                         <Button type="submit">{l("Buchung prüfen", "Review booking")}</Button>
                         {action && <Button type="button" variant="outline" onClick={() => setAction(undefined)}>{l("Zurück", "Back")}</Button>}
                       </div>

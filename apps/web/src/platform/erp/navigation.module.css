@@ -2,16 +2,16 @@
 .tree,
 .branch {
   display: grid;
-  gap: 4px;
+  gap: var(--ods-space-4);
   min-inline-size: 0;
 }
 .sidebarHeading {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-block-size: 44px;
-  padding-inline: 8px;
-  margin-block-end: 4px;
+  gap: var(--ods-space-8);
+  min-block-size: var(--ods-mobile-touch-target);
+  padding-inline: var(--ods-space-8);
+  margin-block-end: var(--ods-space-4);
   color: var(--primary);
   font-size: 0.875rem;
 }
@@ -33,9 +33,9 @@
   min-inline-size: 0;
 }
 .tree .children {
-  margin-inline-start: 9px;
+  margin-inline-start: var(--ods-length-9);
   border-inline-start: 1px solid var(--border);
-  padding-inline-start: 4px;
+  padding-inline-start: var(--ods-space-4);
 }
 
 /* Navigation rows / Current page and branch disclosure */
@@ -47,13 +47,13 @@
 .row > a,
 .disclosure {
   display: flex;
-  gap: 7px;
+  gap: var(--ods-length-7);
   align-items: center;
   flex: 1;
   min-inline-size: 0;
-  min-block-size: 34px;
-  padding: 4px 8px;
-  border-radius: 7px;
+  min-block-size: var(--ods-button-height-small);
+  padding: var(--ods-space-4) var(--ods-space-8);
+  border-radius: var(--ods-length-7);
   text-align: start;
 }
 .row > a > span {
@@ -65,7 +65,7 @@
   background: color-mix(in srgb, var(--primary) 12%, var(--surface));
 }
 .row > a[aria-current] {
-  font-weight: 650;
+  font-weight: var(--ods-weight-heading-small-legacy);
 }
 .row svg {
   flex: 0 0 auto;
@@ -74,7 +74,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
   font: inherit;
-  font-weight: 650;
+  font-weight: var(--ods-weight-heading-small-legacy);
   justify-content: flex-start;
 }
 .chevron[aria-expanded="true"] svg,
@@ -83,7 +83,7 @@
 }
 .chevron {
   flex: 0 0 auto;
-  inline-size: 30px;
+  inline-size: var(--ods-length-30);
   padding-inline: 0;
 }
 
@@ -153,10 +153,10 @@
 @media (--orbit-shell-mobile) {
   .row > a,
   .disclosure {
-    min-block-size: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
   }
   .chevron {
-    inline-size: 44px;
+    inline-size: var(--ods-mobile-touch-target);
   }
 }
 
@@ -169,6 +169,6 @@
 
 .filters:not(:empty) {
   border-block-start: 1px solid var(--border);
-  margin-block-start: 6px;
-  padding: 10px 6px 6px;
+  margin-block-start: var(--ods-length-6);
+  padding: var(--ods-length-10) var(--ods-length-6) var(--ods-length-6);
 }

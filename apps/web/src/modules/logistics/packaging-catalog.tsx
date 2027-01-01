@@ -2,7 +2,14 @@
 import { shippingCurrencyOptions, useShippingCurrencies } from "./shipping-currencies";
 
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Input, Loading, Select } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Loading,
+  Select,
+} from "@/components/ui/primitives";
 import { api, ApiError, patch, post, useResource } from "@/lib/api";
 import type { Packaging } from "../../../../../packages/schemas/src/logistics-packaging.ts";
 
@@ -78,7 +85,7 @@ export function PackagingCatalog({
                 {row.code} · {row.name} · {L(types[row.type][0], types[row.type][1])}
                 {row.active ? "" : L(" · Inaktiv", " · Inactive")}
               </p>
-              <dl className="grid gap-2 sm:grid-cols-2">
+              <dl className="grid gap-[var(--ods-space-8)] sm:grid-cols-2">
                 <div>
                   <dt>{L("Innenmaße", "Inner dimensions")}</dt>
                   <dd>
@@ -297,8 +304,7 @@ function PackagingForm({
         </label>
         <label>
           {L("Typ", "Type")}{" "}
-          <select
-            className="input"
+          <Select
             name="type"
             defaultValue={row?.type ?? "carton"}
           >
@@ -307,9 +313,9 @@ function PackagingForm({
                 {L(de, en)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-[var(--ods-space-8)] sm:grid-cols-2">
           {measures.map(([key, de, en, min]) => (
             <label key={key}>
               {L(de, en)}
@@ -384,8 +390,7 @@ function PackagingForm({
                     )}
               </p>
               <label>
-                <input
-                  type="checkbox"
+                <Checkbox
                   name="trackMaterial"
                   defaultChecked={row?.trackMaterial}
                 />{" "}
@@ -409,11 +414,11 @@ function PackagingForm({
         </div>
         {row && (
           <label>
-            <input type="checkbox" name="active" defaultChecked={row.active} />{" "}
+            <Checkbox name="active" defaultChecked={row.active} />{" "}
             {L("Aktiv", "Active")}
           </label>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-[var(--ods-space-8)]">
           <Button type="submit">
             {L("Verpackung speichern", "Save packaging")}
           </Button>

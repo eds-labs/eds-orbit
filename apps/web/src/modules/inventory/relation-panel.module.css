@@ -8,14 +8,14 @@
 .filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  gap: 12px;
+  gap: var(--ods-space-12);
   align-items: end;
 }
 
 .search {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 12px;
+  gap: var(--ods-space-12);
   align-items: end;
 }
 
@@ -31,15 +31,15 @@
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-width: 0;
-  padding: 12px 0;
+  padding: var(--ods-space-12) 0;
   border-bottom: 1px solid var(--border);
 }
 
 .editRow {
   border-bottom: 1px solid var(--border);
-  padding-bottom: 12px;
+  padding-bottom: var(--ods-space-12);
 }
 
 .editRow .row {
@@ -51,7 +51,7 @@
 .actions,
 .badges {
   display: flex;
-  gap: 8px;
+  gap: var(--ods-space-8);
   flex-wrap: wrap;
   align-items: center;
   min-width: 0;
@@ -61,7 +61,7 @@
   min-width: 0;
 }
 .identity p {
-  margin: 2px 0 0;
+  margin: var(--ods-space-2) 0 0;
 }
 .identity a,
 .identity p,
@@ -73,7 +73,7 @@
 }
 .thumbnail {
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: var(--ods-length-6);
   flex: none;
 }
 .badges {

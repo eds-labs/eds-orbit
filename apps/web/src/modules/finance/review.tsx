@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useResource, when } from "@/lib/api";
-import { Badge, Empty, Skeleton } from "@/components/ui/primitives";
+import { Badge, Empty, Select, Skeleton } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { cn } from "@/lib/utils";
@@ -101,9 +101,8 @@ export function FinanceReview() {
             <h2>{r.queue}</h2>
             <div className="finance-period">
               <label htmlFor="finance-review-status">{r.filter}</label>
-              <select
+              <Select
                 id="finance-review-status"
-                className="input"
                 value={filter ?? ""}
                 onChange={(e) => navigate({ status: e.target.value || null })}
               >
@@ -113,7 +112,7 @@ export function FinanceReview() {
                     {r.statuses[f]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           <div className="finance-body">

@@ -116,7 +116,7 @@ export function ArticleLocationPreferences({
         </dl>
       )}
       {write && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-[var(--ods-space-8)]">
           <Button
             type="button"
             variant="outline"
@@ -146,7 +146,7 @@ export function ArticleLocationPreferences({
             if (!mutation.pending) close();
           }}
         >
-          <form className="grid gap-3" onSubmit={(event) => void submit(event)}>
+          <form className="grid gap-[var(--ods-space-12)]" onSubmit={(event) => void submit(event)}>
             <label className="field-label">
               {L("Lagerplatz", "Warehouse location")}
               {dialog === "default" ? (

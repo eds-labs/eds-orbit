@@ -1,5 +1,7 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
+
 import { ErpPageStar } from "@/platform/erp/workspace";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -11,6 +13,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { api, put } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -129,8 +132,7 @@ function ContextChoices<Id extends string>({
       </div>
       <label className={styles.contextSelect}>
         <span className="field-label">{title}</span>
-        <select
-          className="input"
+        <Select
           value={value}
           disabled={disabled}
           onChange={(event) => {
@@ -145,7 +147,7 @@ function ContextChoices<Id extends string>({
               {choice.label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </>
   );
@@ -214,41 +216,35 @@ function OrderFilters({
         </label>
         <label className={styles.field}>
           <span className="field-label">{L("Status", "Status")}</span>
-          <select className="input" name="status" defaultValue={filters.status}>
+          <Select name="status" defaultValue={filters.status}>
             <option value="">{L("Alle Status", "All statuses")}</option>
             {statuses.map((status) => (
               <option key={status} value={status}>
                 {orderStatusLabel(status, locale)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className={styles.field}>
-          <span className="field-label">
-            {L("Bestellt ab (UTC)", "Ordered from (UTC)")}
-          </span>
-          <Input
-            type="date"
-            name="issuedFrom"
-            defaultValue={filters.issuedFrom}
-            onChange={() => setDateError(false)}
-          />
-        </label>
-        <label className={styles.field}>
-          <span className="field-label">
-            {L("Bestellt bis (UTC)", "Ordered through (UTC)")}
-          </span>
-          <Input
-            type="date"
-            name="issuedTo"
-            defaultValue={filters.issuedTo}
-            onChange={() => setDateError(false)}
-            aria-invalid={dateError || undefined}
-            aria-describedby={
-              dateError ? "purchase-order-date-error" : undefined
-            }
-          />
-        </label>
+        <DateField
+          fieldClassName={styles.field}
+          label={L("Bestellt ab (UTC)", "Ordered from (UTC)")}
+          locale={locale}
+          name="issuedFrom"
+          defaultValue={filters.issuedFrom}
+          onChange={() => setDateError(false)}
+        />
+        <DateField
+          fieldClassName={styles.field}
+          label={L("Bestellt bis (UTC)", "Ordered through (UTC)")}
+          locale={locale}
+          name="issuedTo"
+          defaultValue={filters.issuedTo}
+          onChange={() => setDateError(false)}
+          aria-invalid={dateError || undefined}
+          aria-describedby={
+            dateError ? "purchase-order-date-error" : undefined
+          }
+        />
         <Button type="submit" variant="outline">
           {L("Filter anwenden", "Apply filters")}
         </Button>

@@ -18,6 +18,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { patch, put } from "@/lib/api";
 import { useDocumentVisible } from "@/lib/use-document-visible";
@@ -671,8 +672,7 @@ function Workspace() {
         <span className="field-label">
           {L("Lieferantengruppe", "Supplier group")}
         </span>
-        <select
-          className="input"
+        <Select
           value={groupId}
           disabled={initializingStudioList}
           onChange={(event) => {
@@ -689,7 +689,7 @@ function Workspace() {
               {group.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {groups.error && (
         <Alert kind="error">{purchasingError(groups.error, locale)}</Alert>
@@ -1144,8 +1144,7 @@ function Workspace() {
           </div>
           <label key="state" className={styles.field}>
             <span className="field-label">{L("Status", "Status")}</span>
-            <select
-              className="input"
+            <Select
               value={status}
               disabled={initializingStudioList}
               onChange={(event) => {
@@ -1156,7 +1155,7 @@ function Workspace() {
               <option value="">{L("Alle", "All")}</option>
               <option value="active">{L("Aktiv", "Active")}</option>
               <option value="archived">{L("Archiviert", "Archived")}</option>
-            </select>
+            </Select>
           </label>
         </StudioNativeFilters>
       </form>
@@ -1440,8 +1439,7 @@ function Workspace() {
                   <span className="field-label">
                     {L("Abschnitt", "Section")}
                   </span>
-                  <select
-                    className="input"
+                  <Select
                     value={section}
                     onChange={(event) =>
                       selectSection(event.target.value as Section)
@@ -1452,7 +1450,7 @@ function Workspace() {
                         {entry.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               </nav>
             )}

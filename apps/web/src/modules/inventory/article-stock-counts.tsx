@@ -2,7 +2,14 @@
 
 import { DateField } from "@/components/ui/date-field";
 import { useRef, useState, type FormEvent } from "react";
-import { Alert, Button, Input, Loading, Modal } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Loading,
+  Modal,
+} from "@/components/ui/primitives";
 import { ApiError, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { useWorkspace } from "@/components/workspace-context";
@@ -245,7 +252,7 @@ export function ArticleStockCounts({
               </Button>
             </li>)}
           </ul>
-          {(cursor || listing.data?.nextCursor) && <div className="flex flex-wrap gap-2">
+          {(cursor || listing.data?.nextCursor) && <div className="flex flex-wrap gap-[var(--ods-space-8)]">
             {cursor && <Button type="button" variant="outline" onClick={() => setCursor("")}>{L("Neueste", "Newest")}</Button>}
             {listing.data?.nextCursor && <Button type="button" variant="outline" onClick={() => setCursor(listing.data?.nextCursor ?? "")}>{L("Ältere", "Older")}</Button>}
           </div>}
@@ -269,15 +276,15 @@ export function ArticleStockCounts({
                 {members.filter(({ role }) => role !== "viewer").map(({ userId, name }) => <option key={userId} value={userId}>{name}</option>)}
               </select>
             </label>
-            <label><input type="checkbox" name="blind" /> {L("Blind zählen", "Blind count")}</label>
+            <label><Checkbox name="blind" /> {L("Blind zählen", "Blind count")}</label>
             <fieldset className="work-stack">
               <legend>{L("Lagerpositionen", "Stock positions")}</legend>
               {positions.map((position) => <label key={position.id}>
-                <input type="checkbox" name="itemIds" value={position.id} /> {positionName(position)}
+                <Checkbox name="itemIds" value={position.id} /> {positionName(position)}
               </label>)}
             </fieldset>
             <label className="field-label">{L("Grund", "Reason")}<Input name="reason" maxLength={500} required /></label>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-[var(--ods-space-8)]">
               <Button type="submit">{L("Plan speichern", "Save count plan")}</Button>
               <Button type="button" variant="outline" onClick={() => setCreate(false)}>{L("Zurück", "Back")}</Button>
             </div>
@@ -302,7 +309,7 @@ export function ArticleStockCounts({
               {line.movementId && <div>{L("Korrekturbuchung", "Correction movement")} {line.movementId}</div>}
             </li>)}
           </ul>}
-          {!action && write && session.status !== "closed" && <div className="flex flex-wrap gap-2">
+          {!action && write && session.status !== "closed" && <div className="flex flex-wrap gap-[var(--ods-space-8)]">
             {([
               ...(session.status === "planned" && (owner || assigned) ? ["start"] : []),
               ...(session.status === "counting" && assigned ? ["observe"] : []),
@@ -329,7 +336,7 @@ export function ArticleStockCounts({
               </label>}
               {action === "approve" && <p>{L("Die Freigabe schließt die Sitzung ab und bucht geprüfte Differenzen als Korrektur.", "Approval closes this session and books verified differences as corrections.")}</p>}
               <label className="field-label">{L("Grund", "Reason")}<Input name="reason" maxLength={500} required /></label>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                 <Button type="submit">{L("Bestätigen", "Confirm")}</Button>
                 <Button type="button" variant="outline" onClick={() => setAction(undefined)}>{L("Zurück", "Back")}</Button>
               </div>
