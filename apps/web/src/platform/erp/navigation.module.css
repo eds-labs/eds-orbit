@@ -13,7 +13,7 @@
   padding-inline: var(--ods-space-8);
   margin-block-end: var(--ods-space-4);
   color: var(--primary);
-  font-size: var(--ods-font-size-metadata);
+  font-size: 0.875rem;
 }
 .sidebarHeading > svg {
   flex: none;

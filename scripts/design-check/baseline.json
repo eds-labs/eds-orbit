@@ -27014,6 +27014,76 @@
     {
       "key": [
         "literal-spacing",
+        "apps/web/src/platform/dashboard/runtime.module.css",
+        "[\".grid\"]",
+        "gap",
+        "0.85rem"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-spacing",
+        "apps/web/src/platform/dashboard/runtime.module.css",
+        "[\".section+.section\"]",
+        "padding-block-start",
+        "0.75rem"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-spacing",
+        "apps/web/src/platform/dashboard/runtime.module.css",
+        "[\".slot\"]",
+        "gap",
+        "0.3rem"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-spacing",
+        "apps/web/src/platform/dashboard/runtime.module.css",
+        "[\".surface\"]",
+        "gap",
+        "var(--orbit-gap,1rem)"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-spacing",
+        "apps/web/src/platform/dashboard/runtime.module.css",
+        "[\".toolbar label\"]",
+        "gap",
+        "0.4rem"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-spacing",
+        "apps/web/src/platform/dashboard/runtime.module.css",
+        "[\".toolbar\"]",
+        "gap",
+        "0.65rem"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-spacing",
+        "apps/web/src/platform/dashboard/runtime.module.css",
+        "[\".toolbar\"]",
+        "margin-block",
+        "0.5rem"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-spacing",
         "apps/web/src/platform/settings-center/sections/company-data.module.css",
         "[\".account\"]",
         "gap",
@@ -35888,6 +35958,36 @@
         "[\"@media (max-width:760px)\",\".filters input,.filters select\"]",
         "font-size",
         "16px"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-typography",
+        "apps/web/src/platform/erp/favorites.module.css",
+        "[\".note\"]",
+        "font-size",
+        "0.875rem"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-typography",
+        "apps/web/src/platform/erp/favorites.module.css",
+        "[\".open\"]",
+        "line-height",
+        "1.35"
+      ],
+      "count": 1
+    },
+    {
+      "key": [
+        "literal-typography",
+        "apps/web/src/platform/erp/navigation.module.css",
+        "[\".sidebarHeading\"]",
+        "font-size",
+        "0.875rem"
       ],
       "count": 1
     },

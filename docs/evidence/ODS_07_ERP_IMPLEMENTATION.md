@@ -43,3 +43,9 @@ The active checker reports 3,868 known occurrences and zero new or increased exa
 | Dashboard runtime | 9 | 2 |
 
 The local default Web typecheck reached the Node heap limit. The isolated retry with the CI heap setting was stopped when local disk headroom fell below 1 GiB. Other Orbit test services remain active on the shared daemon. The active design gate and targeted unit coverage can run locally without a service stack. Run full build and browser acceptance in the isolated Orbit acceptance workflow on this feature branch. Browser checks, role/Studio matrix verification and visual comparison remain open until supported by exact-candidate evidence.
+
+## Visual acceptance correction
+
+[Orbit Acceptance on `9ec20a63`](https://github.com/eds-labs/eds-orbit/actions/runs/53130216180) passed all three unit and integration jobs, lint, typecheck, production build and the functional browser suites. Five ODS snapshot comparisons failed. The diffs for the expanded, compact and mobile shell showed changes to the shared dashboard composition or its visible backdrop. The Quick Edit and full article Studio diffs were confined to the ERP navigation area.
+
+Preserve the accepted dashboard spacing and the ERP navigation and favorites typography where the replacement tokens changed computed measurements. Keep the equivalent token replacements and the shared dashboard form controls. The five stored visual references remain unchanged. Trusted pruning was recalculated against Main. Ten previous findings remain in the scoped files without exceeding their Main allowances. The corrected blocking result is 3,878 known findings, zero new or increased exact keys and 385 removed versus the implementation base. The corrected local Web production build passed. Full acceptance of the corrected commit is run on the feature branch.
