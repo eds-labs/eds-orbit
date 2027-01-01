@@ -284,7 +284,7 @@ export function ArticleManualMovement({
             )}
             {review ? (
               <>
-                <dl className="record-detail grid min-w-0 gap-2 sm:grid-cols-2 [overflow-wrap:anywhere]">
+                <dl className="record-detail grid min-w-0 gap-[var(--ods-space-8)] sm:grid-cols-2 [overflow-wrap:anywhere]">
                   <div>
                     <dt>{L("Lagerplatz", "Stock location")}</dt>
                     <dd>
@@ -345,7 +345,7 @@ export function ArticleManualMovement({
                     <dd>{review.input.reason}</dd>
                   </div>
                 </dl>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                   {result ? (
                     <Button type="button" onClick={close}>
                       {L("Schließen", "Close")}
@@ -557,7 +557,7 @@ export function ArticleManualMovement({
                         </p>
                       )}
                       {(cursor || nextCursor) && (
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-[var(--ods-space-8)]">
                           <Button
                             type="button"
                             variant="outline"

@@ -25,7 +25,7 @@
 .componentHeader {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--ods-space-8);
 }
 
 .location,
@@ -44,16 +44,16 @@
 .components,
 .component {
   display: grid;
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-width: 0;
   margin: 0;
 }
 
 .editor,
 .component {
-  padding: 12px;
+  padding: var(--ods-space-12);
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--ods-length-9);
 }
 
 .components,
@@ -74,7 +74,7 @@
 .searchResults {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--ods-length-6);
   margin: 0;
 }
 
