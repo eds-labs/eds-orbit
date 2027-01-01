@@ -121,6 +121,11 @@ authority and approval remain binding. Shared ingestion and retrieval stay Platf
   organization, project and member gates still apply. Clearing it revokes new reads
   and work; Core propagates collection suspension through its existing revocation task.
   The collector retains its last confirmed policy while Core cannot synchronize.
+- `ORBIT_INTERNAL_COMMERCE_WORKSPACE_ID`: optional UUID of one organization
+  with an explicitly approved noncommercial Commerce entitlement in internal
+  mode. Configure it for the API, worker and MCP gateway. Installation,
+  organization, project and member gates still apply. Clear the variable
+  and redeploy to withdraw the grant.
 - `ORBIT_INSTALLATION_ID`: stable operator-provided binding; the default `orbit-internal`
   identity is deliberately invalid for signed licensed evidence.
 - `ORBIT_LICENSE_PUBLIC_KEYS`: JSON object from key ID to Ed25519 public PEM. Store no

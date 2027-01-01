@@ -123,7 +123,7 @@ Writes to the generic collection route stay per-kind code; a module writes throu
 
 ## Commerce (AP06.02 local)
 
-The registered Commerce foundation uses `ORBIT_COMMERCE` in the API and worker processes. Its default is `false`. A `module:commerce` entitlement, organization activation and explicit project activation are required independently. The internal compatibility grants do not include Commerce. The existing module administration handles activation. Once enabled, Commerce contributes the installation, account, channel, proposal and channel synchronization interfaces. See the [AP06.02 contract and evidence](erp/requirements/orbit-erp-ap06/AP06.02.md).
+The registered Commerce foundation uses `ORBIT_COMMERCE` in the API and worker processes. Its default is `false`. A `module:commerce` entitlement, organization activation and explicit project activation are required independently. The default internal compatibility grants exclude Commerce. An operator can grant one organization a noncommercial entitlement through `ORBIT_INTERNAL_COMMERCE_WORKSPACE_ID` in internal mode. The existing module administration handles activation. Once enabled, Commerce contributes the installation, account, channel, proposal and channel synchronization interfaces. See the [AP06.02 contract and evidence](erp/requirements/orbit-erp-ap06/AP06.02.md).
 
 ## Purchasing (AP02 local)
 
