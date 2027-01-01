@@ -14,3 +14,32 @@ The approved [ERP migration plan](../plans/ORBIT_DESIGN_SYSTEM_ODS07_ERP.md) and
 | GitHub CI | No acceptance run had been recorded for `e8924b80` at branch creation. The last known exact run for `2e8bbae4` was green. [Scheduled baseline acceptance](https://github.com/eds-labs/eds-orbit/actions/runs/53111419481) |
 
 Dependencies installed from the frozen lockfile with Node 24.18.0 and pnpm 11.19.0. No disposable Docker resources were created for the audit. The current local scan is preserved under `.runtime/ods07-erp/`. Existing published layouts, native write contracts and Commerce-off inheritance remain the baseline for the follow-up fixture verification.
+
+## Implementation checkpoints
+
+| Slice | Implemented presentation change |
+| --- | --- |
+| 07.ERP.01 | ERP navigation and favorites now use ODS roles for spacing, controls and touch targets. Navigation, workspace and record-table component suites passed 21 tests before CRM integration. |
+| 07.2 | Carried `ba26375a` and `03821aac` onto the implementation branch. The current AP07 partner coverage check passes. The CRM partner and supplier draft checkpoint passed 12 tests. Follow-up aligns customer history filters, supplier choice controls and delivery-day fields. The trusted prune was regenerated from the integrated branch. |
+| 07.3 | The shared dashboard runtime uses canonical period and metric controls and localized date inputs. Existing Finance preview and report selections use the same primitives. Dashboard registry, widget dimensions and profile resolution preserve their contracts. |
+| 07.4 | Purchase drafts, order worklist dates, price-list filters and bulk price input use shared native ODS controls. The price list retains its focused scroll region and selection model. Existing purchase option values, date payloads, preview and write actions remain in their owning flow. |
+| 07.5 | Warehouse editor, warehouse/stock views and article taxonomy, variant, bundle, safety and related panels use shared input/action roles and tokens where the source audit showed gaps. Keep technical dimensions and accepted record navigation at their existing boundaries. |
+| 07.6 | Return requests, records, inspection and replacement use ODS confirmation controls, form actions and touch targets. Shipment packaging and settings retain their existing field and selection contracts with shared primitives. |
+| 07.7 | Finance list filters, invoice/bank choices, payment and report dates, and refund controls use canonical ODS primitives. Finance-owned layout selectors use spacing and typography roles while technical view/print dimensions and business-side effects stay in their owners. Apply the same control and spacing roles in the Inventory-owned tax settings. |
+
+## Integrated design validation
+
+The active checker reports 3,868 known occurrences and zero new or increased exact keys on the integrated worktree. Relative to the implementation base this removes 395 occurrences. `pnpm design:check --prune` produced the baseline update. The baseline policy and exceptions are unchanged. The committed implementation contains no API, data model, migration, Studio registry runtime or deployment configuration changes.
+
+| Scanner group | Baseline | Integrated |
+| --- | ---: | ---: |
+| App/global | 2,638 | 2,576 |
+| CRM | 209 | 186 |
+| Inventory | 254 | 131 |
+| Logistics | 108 | 22 |
+| Finance | 15 | 0 |
+| Purchasing | 54 | 11 |
+| ERP platform | 38 | 2 |
+| Dashboard runtime | 9 | 2 |
+
+The local default Web typecheck reached the Node heap limit. The isolated retry with the CI heap setting was stopped when local disk headroom fell below 1 GiB. Other Orbit test services remain active on the shared daemon. The active design gate and targeted unit coverage can run locally without a service stack. Run full build and browser acceptance in the isolated Orbit acceptance workflow on this feature branch. Browser checks, role/Studio matrix verification and visual comparison remain open until supported by exact-candidate evidence.
