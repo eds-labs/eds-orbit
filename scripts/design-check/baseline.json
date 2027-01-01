@@ -10474,16 +10474,6 @@
     {
       "key": [
         "literal-size",
-        "apps/web/src/modules/purchasing/supplier-delivery-days.tsx",
-        "DeliveryDaysDialog/label.className",
-        "Tailwind size",
-        "min-h-11"
-      ],
-      "count": 2
-    },
-    {
-      "key": [
-        "literal-size",
         "apps/web/src/modules/purchasing/supplier-source-dropshipping.module.css",
         "[\"@media (max-width:760px)\",\".check\"]",
         "min-block-size",
@@ -25354,66 +25344,6 @@
     {
       "key": [
         "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.module.css",
-        "[\".contextButtons,.contextGroup,.contextGroup ul\"]",
-        "gap",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.module.css",
-        "[\".contextGroup+.contextGroup\"]",
-        "margin-block-start",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.module.css",
-        "[\".contextGroup>span\"]",
-        "padding-inline",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.module.css",
-        "[\".moreSections\"]",
-        "gap",
-        "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.module.css",
-        "[\".moreSections\"]",
-        "margin-block-end",
-        "16px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.module.css",
-        "[\"@media (max-width:760px)\",\".contextSelect\"]",
-        "gap",
-        "0.25rem"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
         "apps/web/src/modules/crm/partner-workspace.tsx",
         "ScopedWorkspace/body/div.className",
         "Tailwind spacing",
@@ -27814,26 +27744,6 @@
     {
       "key": [
         "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-delivery-days.tsx",
-        "DeliveryDaysDialog/fieldset.className",
-        "Tailwind spacing",
-        "gap-x-3"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-delivery-days.tsx",
-        "DeliveryDaysDialog/label.className",
-        "Tailwind spacing",
-        "gap-2"
-      ],
-      "count": 2
-    },
-    {
-      "key": [
-        "literal-spacing",
         "apps/web/src/modules/purchasing/supplier-source-dropshipping.module.css",
         "[\".check\"]",
         "gap",
@@ -27858,126 +27768,6 @@
         "[\".fields\"]",
         "gap",
         "var(--space-2,8px)"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".actions,.search\"]",
-        "gap",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".contextLinks\"]",
-        "gap",
-        "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".context\"]",
-        "gap",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".field\"]",
-        "gap",
-        "5px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".formGrid\"]",
-        "gap",
-        "12px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".priceDiff\"]",
-        "padding-block-end",
-        "10px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".receiptLine\"]",
-        "gap",
-        "6px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".sourceList\"]",
-        "gap",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".sourceRow\"]",
-        "gap",
-        "8px 12px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".sourceRow\"]",
-        "padding",
-        "10px 0"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\".stack,.context,.field\"]",
-        "gap",
-        "12px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
-        "[\"@media (max-width:760px)\",\".contextSelect\"]",
-        "gap",
-        "5px"
       ],
       "count": 1
     },
@@ -39614,16 +39404,6 @@
     {
       "key": [
         "responsive-breakpoint",
-        "apps/web/src/modules/crm/partner-workspace.module.css",
-        "[]",
-        "media",
-        "(max-width:760px)"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "responsive-breakpoint",
         "apps/web/src/modules/crm/partner-workspace.tsx",
         "ScopedWorkspace/renderSection/dl.className",
         "media",
@@ -39985,16 +39765,6 @@
       "key": [
         "responsive-breakpoint",
         "apps/web/src/modules/purchasing/supplier-source-dropshipping.module.css",
-        "[]",
-        "media",
-        "(max-width:760px)"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "responsive-breakpoint",
-        "apps/web/src/modules/purchasing/supplier-workspace.module.css",
         "[]",
         "media",
         "(max-width:760px)"
