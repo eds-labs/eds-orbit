@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Loading } from "@/components/ui/primitives";
+import { Alert, Button, Loading, Select } from "@/components/ui/primitives";
+import { DateField } from "@/components/ui/date-field";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, ApiError, post, put, useMutation, useResource } from "@/lib/api";
 import { dashboardDesignerText } from "../studio/dashboard-designer-text";
@@ -451,13 +452,13 @@ export function DashboardSurface({
             definition.filters && (
               <div
                 className={styles.toolbar}
+                role="group"
                 aria-label={de ? "Dashboard-Filter" : "Dashboard filters"}
               >
                 {hasPeriod && (
                   <label>
                     {de ? "Zeitraum" : "Period"}{" "}
-                    <select
-                      className="input"
+                    <Select
                       value={filters.period ?? ""}
                       onChange={(event) => {
                         const value = event.target.value;
@@ -480,31 +481,28 @@ export function DashboardSurface({
                           {periodText[period]}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 )}
                 {filters.period === "custom" &&
                   (["startDate", "endDate"] as const).map((field) => (
-                    <label key={field}>
-                      {dashboardDesignerText(locale)[field]}{" "}
-                      <input
-                        type="date"
-                        className="input"
-                        value={filters[field] ?? ""}
-                        onChange={(event) =>
-                          setOverrides((old) => ({
-                            ...old,
-                            [field]: event.target.value || undefined,
-                          }))
-                        }
-                      />
-                    </label>
+                    <DateField
+                      key={field}
+                      label={dashboardDesignerText(locale)[field]}
+                      locale={locale}
+                      value={filters[field] ?? ""}
+                      onChange={(event) =>
+                        setOverrides((old) => ({
+                          ...old,
+                          [field]: event.target.value || undefined,
+                        }))
+                      }
+                    />
                   ))}
                 {hasMetric && (
                   <label>
                     {de ? "Kennzahl" : "Metric"}{" "}
-                    <select
-                      className="input"
+                    <Select
                       value={filters.metric ?? ""}
                       onChange={(event) => {
                         const value = event.target.value;
@@ -526,7 +524,7 @@ export function DashboardSurface({
                       <option value="pageviews">
                         {de ? "Seitenaufrufe" : "Page views"}
                       </option>
-                    </select>
+                    </Select>
                   </label>
                 )}
               </div>

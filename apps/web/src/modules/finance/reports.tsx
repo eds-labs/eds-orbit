@@ -8,6 +8,7 @@ import {
   Button,
   Empty,
   Input,
+  Select,
   Skeleton,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -592,9 +593,8 @@ export function FinanceReports() {
       >
         <div className="finance-period finance-noprint">
           <label htmlFor="finance-reports-year">{r.year}</label>
-          <select
+          <Select
             id="finance-reports-year"
-            className="input"
             value={year}
             onChange={(e) =>
               router.replace(
@@ -612,7 +612,7 @@ export function FinanceReports() {
                 {y}
               </option>
             ))}
-          </select>
+          </Select>
           <Button variant="outline" onClick={() => window.print()}>
             <Printer aria-hidden size={14} />
             {r.print}

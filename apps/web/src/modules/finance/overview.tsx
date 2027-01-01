@@ -12,7 +12,13 @@ import {
   Receipt,
 } from "lucide-react";
 import { useMutation, useResource, when } from "@/lib/api";
-import { Alert, Button, Empty, Skeleton } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Empty,
+  Select,
+  Skeleton,
+} from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
@@ -177,9 +183,8 @@ function Dashboard({ now }: { now: Date }) {
     <>
       <div className="finance-period">
         <label htmlFor="finance-period">{t.period}</label>
-        <select
+        <Select
           id="finance-period"
-          className="input"
           value={period}
           onChange={(e) => {
             const next = new URLSearchParams(params?.toString() ?? "");
@@ -192,7 +197,7 @@ function Dashboard({ now }: { now: Date }) {
               {t.periods[p]}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <ResourceError error={summary.error} retry={summary.refresh} />
       <div className="metrics-strip metrics-five">
