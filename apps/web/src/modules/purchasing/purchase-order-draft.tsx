@@ -1,5 +1,7 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
+
 import { useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { DeliveryTerm } from "../../../../../packages/schemas/src/purchasing-delivery-terms";
@@ -22,6 +24,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { ApiError, post } from "@/lib/api";
 import {
@@ -376,8 +379,7 @@ function DraftPanel({
           >
             <label className={styles.field}>
               {L("Währung", "Currency")}
-              <select
-                className="input"
+              <Select
                 required
                 value={
                   currencyOverride ??
@@ -402,12 +404,11 @@ function DraftPanel({
                 {options.currencies.map((code) => (
                   <option key={code}>{code}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className={styles.field}>
               {L("Einkaufseinheit", "Purchasing unit")}
-              <select
-                className="input"
+              <Select
                 required
                 value={unitCode}
                 onChange={(event) => setUnit(event.target.value)}
@@ -416,17 +417,16 @@ function DraftPanel({
                 {options.units.map((unit) => (
                   <option key={unit.unitCode}>{unit.unitCode}</option>
                 ))}
-              </select>
+              </Select>
             </label>
-            <label className={styles.field}>
-              {L("Preisdatum", "Price date")}
-              <Input
-                type="date"
-                required
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            </label>
+            <DateField
+              fieldClassName={styles.field}
+              label={L("Preisdatum", "Price date")}
+              locale={locale}
+              required
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
             <label className={styles.field}>
               {L("Menge", "Quantity")}
               <Input

@@ -1,15 +1,21 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
+
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { PriceChangeWorkflow } from "@/components/erp/price-change-workflow";
 import {
   Alert,
   Button,
+  Checkbox,
   Empty,
   Input,
   Loading,
+  Select,
+  Textarea,
 } from "@/components/ui/primitives";
+import { PageHead } from "@/platform/ui/collection";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, post } from "@/lib/api";
 import {
@@ -274,9 +280,7 @@ function PriceWorkspace({
 
   return (
     <div className={styles.workspace}>
-      <header>
-        <h1>{L("Einkaufspreislisten", "Purchase price lists")}</h1>
-      </header>
+      <PageHead title={L("Einkaufspreislisten", "Purchase price lists")} description="" />
       {capabilities.error ? (
         <Alert kind="error">
           {purchasingError(capabilities.error, locale)}
@@ -296,36 +300,36 @@ function PriceWorkspace({
               </label>
               <label>
                 {L("Lieferant", "Supplier")}
-                <select name="supplierId" defaultValue={filters.supplierId}>
+                <Select name="supplierId" defaultValue={filters.supplierId}>
                   <option value="">{L("Alle", "All")}</option>
                   {suppliers.data?.items.map(({ id, name }) => (
                     <option key={id} value={id}>
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 {L("Kategorie", "Category")}
-                <select name="categoryId" defaultValue={filters.categoryId}>
+                <Select name="categoryId" defaultValue={filters.categoryId}>
                   <option value="">{L("Alle", "All")}</option>
                   {categories.data?.categories.map(({ id, name }) => (
                     <option key={id} value={id}>
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 {L("Artikelgruppe", "Item group")}
-                <select name="itemGroupId" defaultValue={filters.itemGroupId}>
+                <Select name="itemGroupId" defaultValue={filters.itemGroupId}>
                   <option value="">{L("Alle", "All")}</option>
                   {itemGroups.data?.items.map(({ id, name }) => (
                     <option key={id} value={id}>
                       {name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 {L("Preislistencode", "Price list code")}
@@ -337,12 +341,12 @@ function PriceWorkspace({
               </label>
               <label>
                 {L("Währung", "Currency")}
-                <select name="currency" defaultValue={filters.currency}>
+                <Select name="currency" defaultValue={filters.currency}>
                   <option value="">{L("Alle", "All")}</option>
                   {["EUR", "USD", "GBP", "CHF", "USDC"].map((item) => (
                     <option key={item}>{item}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 {L("Einheitencode", "Unit code")}
@@ -352,18 +356,16 @@ function PriceWorkspace({
                   defaultValue={filters.unitCode}
                 />
               </label>
-              <label>
-                {L("Stichtag", "Reference date")}
-                <Input
-                  type="date"
-                  name="asOf"
-                  defaultValue={filters.asOf}
-                  required
-                />
-              </label>
+              <DateField
+                label={L("Stichtag", "Reference date")}
+                locale={locale}
+                name="asOf"
+                defaultValue={filters.asOf}
+                required
+              />
               <label>
                 {L("Status", "Status")}
-                <select name="status" defaultValue={filters.status}>
+                <Select name="status" defaultValue={filters.status}>
                   <option value="">{L("Alle", "All")}</option>
                   <option value="current">{L("Aktuell", "Current")}</option>
                   <option value="future">{L("Zukünftig", "Future")}</option>
@@ -373,7 +375,7 @@ function PriceWorkspace({
                   <option value="archived">
                     {L("Archiviert", "Archived")}
                   </option>
-                </select>
+                </Select>
               </label>
               <div className={styles.actions}>
                 <Button type="submit">{L("Filtern", "Apply filters")}</Button>
@@ -467,8 +469,7 @@ function PriceWorkspace({
                     {catalog.data.items.map((row) => (
                       <tr key={row.price.id}>
                         <td>
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={
                               selectQuery || selected.includes(row.price.id)
                             }
@@ -622,7 +623,7 @@ function PriceWorkspace({
                     </label>
                     <label>
                       {L("CSV-Zeilen", "CSV rows")}
-                      <textarea
+                      <Textarea
                         value={csv}
                         maxLength={purchasingPriceCsvLimit}
                         onChange={(event) => setCsv(event.target.value)}
@@ -634,7 +635,7 @@ function PriceWorkspace({
                     <div className={styles.fields}>
                       <label>
                         {L("Preisänderung", "Price adjustment")}
-                        <select
+                        <Select
                           value={operation}
                           onChange={(event) => setOperation(event.target.value)}
                         >
@@ -653,7 +654,7 @@ function PriceWorkspace({
                           <option value="keep">
                             {L("Betrag beibehalten", "Keep amount")}
                           </option>
-                        </select>
+                        </Select>
                       </label>
                       {operation !== "keep" && (
                         <label>
@@ -663,21 +664,23 @@ function PriceWorkspace({
                           <Input name="amount" inputMode="decimal" required />
                         </label>
                       )}
-                      <label>
-                        {L("Gültig ab", "Valid from")}
-                        <Input type="date" name="validFrom" />
-                      </label>
-                      <label>
-                        {L("Gültig bis", "Valid until")}
-                        <Input type="date" name="validUntil" />
-                      </label>
+                      <DateField
+                        label={L("Gültig ab", "Valid from")}
+                        locale={locale}
+                        name="validFrom"
+                      />
+                      <DateField
+                        label={L("Gültig bis", "Valid until")}
+                        locale={locale}
+                        name="validUntil"
+                      />
                       <label className={styles.checkbox}>
-                        <input type="checkbox" name="clearEnd" />
+                        <Checkbox name="clearEnd" />
                         {L("Enddatum entfernen", "Remove end date")}
                       </label>
                       <label>
                         {L("Rundung", "Rounding")}
-                        <select name="rounding">
+                        <Select name="rounding">
                           <option value="native">
                             {L("Einkaufspräzision", "Purchase precision")}
                           </option>
@@ -690,11 +693,11 @@ function PriceWorkspace({
                           <option value="end99">
                             {L("Auf Endung .99", "Up to .99")}
                           </option>
-                        </select>
+                        </Select>
                       </label>
                       <label>
                         {L("Staffeln und Konditionen", "Tiers and conditions")}
-                        <select
+                        <Select
                           value={conditionMode}
                           onChange={(event) =>
                             setConditionMode(event.target.value)
@@ -712,7 +715,7 @@ function PriceWorkspace({
                           <option value="clear">
                             {L("Entfernen", "Remove")}
                           </option>
-                        </select>
+                        </Select>
                       </label>
                       <label>
                         {L("Ziel-Preislistencode", "Target price list code")}
