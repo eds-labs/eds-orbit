@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
-  Input,
+  Checkbox,
   Loading,
   Modal,
 } from "@/components/ui/primitives";
@@ -186,9 +186,8 @@ function DeliveryDaysDialog({
       }}
     >
       <form className={styles.stack} onSubmit={submit}>
-        <label className="flex min-h-11 items-center gap-2">
-          <Input
-            type="checkbox"
+        <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-[var(--ods-space-8)]">
+          <Checkbox
             checked={configured}
             disabled={pending || (!active && !configured)}
             onChange={(event) => setConfigured(event.target.checked)}
@@ -197,16 +196,15 @@ function DeliveryDaysDialog({
         </label>
         {configured && (
           <fieldset
-            className="grid min-w-0 grid-cols-2 gap-x-3"
+            className="grid min-w-0 grid-cols-2 gap-x-[var(--ods-space-12)]"
             disabled={pending || !active}
           >
             <legend>
               {L("Regelmäßige Liefertage", "Regular delivery days")}
             </legend>
             {isoWeekdays.map((day) => (
-              <label className="flex min-h-11 items-center gap-2" key={day}>
-                <Input
-                  type="checkbox"
+              <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-[var(--ods-space-8)]" key={day}>
+                <Checkbox
                   checked={weekdays.includes(day)}
                   onChange={(event) => {
                     const checked = event.target.checked;

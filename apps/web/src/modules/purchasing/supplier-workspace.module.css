@@ -3,12 +3,12 @@
 .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-inline-size: 0;
 }
 
 .field {
-  gap: 5px;
+  gap: var(--ods-length-5);
 }
 
 .field input,
@@ -25,12 +25,12 @@
 
 .context {
   align-content: start;
-  gap: 8px;
+  gap: var(--ods-space-8);
 }
 
 .contextLinks {
   display: grid;
-  gap: 4px;
+  gap: var(--ods-space-4);
 }
 
 .contextLinks button {
@@ -47,7 +47,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--ods-space-8);
 }
 
 .search {
@@ -61,7 +61,7 @@
 .formGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: 12px;
+  gap: var(--ods-space-12);
   align-items: start;
 }
 
@@ -75,20 +75,20 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .contextLinks {
     display: none;
   }
 
   .contextSelect {
     display: grid;
-    gap: 5px;
+    gap: var(--ods-length-5);
   }
 }
 
 .sourceList {
   display: grid;
-  gap: 8px;
+  gap: var(--ods-space-8);
   padding: 0;
   margin: 0;
   list-style: none;
@@ -99,22 +99,22 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0;
+  gap: var(--ods-space-8) var(--ods-space-12);
+  padding: var(--ods-length-10) 0;
   border-block-end: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
 
 .receiptLine {
   display: grid;
-  gap: 6px;
+  gap: var(--ods-length-6);
   min-inline-size: 0;
   flex: 1 1 100%;
 }
 
 .priceDiff {
   margin: 0;
-  padding-block-end: 10px;
+  padding-block-end: var(--ods-length-10);
   border-block-end: 1px solid var(--border);
 }
 
