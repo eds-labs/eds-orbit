@@ -6,8 +6,10 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   Empty,
   Input,
+  Select,
   Skeleton,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -282,9 +284,8 @@ export function FinanceRecurring() {
                 <div className="finance-grid">
                   <label>
                     <span>{t.manage.counterparty}</span>
-                    <select
+                    <Select
                       id="finance-recurring-counterparty"
-                      className="input"
                       value={form.counterpartyId}
                       onChange={(e) =>
                         setForm({ ...form, counterpartyId: e.target.value })
@@ -296,13 +297,12 @@ export function FinanceRecurring() {
                           {c.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label>
                     <span>{r.category}</span>
-                    <select
+                    <Select
                       id="finance-recurring-category"
-                      className="input"
                       value={form.categoryId}
                       onChange={(e) =>
                         setForm({ ...form, categoryId: e.target.value })
@@ -320,7 +320,7 @@ export function FinanceRecurring() {
                             {c.name}
                           </option>
                         ))}
-                    </select>
+                    </Select>
                   </label>
                 </div>
                 <AllocationEditor
@@ -334,9 +334,8 @@ export function FinanceRecurring() {
                 <div className="finance-grid">
                   <label>
                     <span>{r.interval}</span>
-                    <select
+                    <Select
                       id="finance-recurring-interval"
-                      className="input"
                       value={form.interval}
                       onChange={(e) =>
                         setForm({
@@ -350,7 +349,7 @@ export function FinanceRecurring() {
                           {r.intervals[i]}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label>
                     <span>{r.amount}</span>
@@ -365,9 +364,8 @@ export function FinanceRecurring() {
                   </label>
                   <label>
                     <span>{r.currency}</span>
-                    <select
+                    <Select
                       id="finance-recurring-currency"
-                      className="input"
                       value={form.currency}
                       onChange={(e) =>
                         setForm({ ...form, currency: e.target.value })
@@ -383,7 +381,7 @@ export function FinanceRecurring() {
                           {c}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   <label>
                     <span>{r.nextDue}</span>
@@ -462,8 +460,7 @@ export function FinanceRecurring() {
         <div className="panel-head">
           <h2>{r.list}</h2>
           <label className="settings-check finance-noprint">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={showArchived}
               onChange={(e) => setShowArchived(e.target.checked)}
             />

@@ -14,6 +14,7 @@ import {
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { ApiError, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -210,9 +211,8 @@ function TaxRatesDirectory({
                 <FieldLabel htmlFor={id}>
                   {L("Steuerklasse", "Tax class")}
                 </FieldLabel>
-                <select
+                <Select
                   id={id}
-                  className="input"
                   value={selected.id}
                   onChange={(event) => {
                     setSelectedId(event.currentTarget.value);
@@ -224,7 +224,7 @@ function TaxRatesDirectory({
                       {taxClassLabel(item, locale)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
               {canEdit && (
                 <Button
@@ -555,8 +555,7 @@ function CountryRateDialog({
             <FieldLabel htmlFor={id + "-country"}>
               {L("Land", "Country")}
             </FieldLabel>
-            <select
-              className="input"
+            <Select
               id={id + "-country"}
               value={country}
               onChange={(event) => changeCountry(event.currentTarget.value)}
@@ -565,7 +564,7 @@ function CountryRateDialog({
             >
               <option value="">{L("Land wählen", "Select country")}</option>
               <CountryOptions locale={locale} />
-            </select>
+            </Select>
           </Field>
         )}
         {country && (
@@ -675,8 +674,7 @@ function CountryRateDialog({
                 <FieldLabel htmlFor={id + "-candidate"}>
                   {L("Amtlichen Satz übernehmen", "Use an official rate")}
                 </FieldLabel>
-                <select
-                  className="input"
+                <Select
                   id={id + "-candidate"}
                   value={option}
                   onChange={(event) =>
@@ -692,7 +690,7 @@ function CountryRateDialog({
                       {candidateLabel(candidate)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
             <div className={styles.rateInputs}>

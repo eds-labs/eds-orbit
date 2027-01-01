@@ -9,7 +9,9 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   Empty,
+  Select,
   Skeleton,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -586,9 +588,8 @@ function FinanceInvoicesContent({
           >
             <label>
               <span>{v.direction}</span>
-              <select
+              <Select
                 id="finance-invoices-direction"
-                className="input"
                 value={filters.direction}
                 disabled={payment.pending}
                 onChange={(ev) => navigate({ direction: ev.target.value })}
@@ -599,13 +600,12 @@ function FinanceInvoicesContent({
                     {v.directions[d]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               <span>{v.status}</span>
-              <select
+              <Select
                 id="finance-invoices-status"
-                className="input"
                 value={filters.status}
                 disabled={payment.pending}
                 onChange={(ev) => navigate({ status: ev.target.value })}
@@ -616,7 +616,7 @@ function FinanceInvoicesContent({
                     {v.statuses[s]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </form>
           <div className="finance-body">
@@ -686,8 +686,7 @@ function FinanceInvoicesContent({
                           {write && (
                             <td>
                               {genericPayable(inv) && (
-                                <input
-                                  type="checkbox"
+                                <Checkbox
                                   aria-label={`${v.columns.select}: ${inv.number ?? inv.issueDate}`}
                                   checked={picked.includes(inv.id)}
                                   disabled={payment.pending}

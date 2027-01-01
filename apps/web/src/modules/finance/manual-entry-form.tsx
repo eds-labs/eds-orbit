@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import { Alert, Button, Input, Select } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import type { Locale } from "@/lib/i18n";
 import { financeApi, type Account } from "./api";
@@ -292,9 +292,8 @@ export function ManualEntryForm({
         <div className="finance-grid">
           <label>
             <span>{m.kind}</span>
-            <select
+            <Select
               id={fid("kind")}
-              className="input"
               value={form.kind}
               onChange={(e) => update({ kind: e.target.value as ManualKind })}
             >
@@ -303,7 +302,7 @@ export function ManualEntryForm({
                   {m.kinds[k]}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             <span>{t.manage.date}</span>
@@ -317,9 +316,8 @@ export function ManualEntryForm({
           </label>
           <label>
             <span>{t.manage.currency}</span>
-            <select
+            <Select
               id={fid("currency")}
-              className="input"
               value={form.currency}
               onChange={(e) => update({ currency: e.target.value })}
             >
@@ -328,7 +326,7 @@ export function ManualEntryForm({
                   {c}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
 
@@ -347,9 +345,8 @@ export function ManualEntryForm({
                   <div className="finance-grid">
                     <label>
                       <span>{t.manage.account}</span>
-                      <select
+                      <Select
                         id={fid(`line-account-${index}`)}
-                        className="input"
                         value={line.accountId}
                         onChange={(e) =>
                           setLine(index, { accountId: e.target.value })
@@ -357,13 +354,12 @@ export function ManualEntryForm({
                       >
                         <option value="">{t.manage.accountChoose}</option>
                         {accountOptions(live)}
-                      </select>
+                      </Select>
                     </label>
                     <label>
                       <span>{m.side}</span>
-                      <select
+                      <Select
                         id={fid(`line-side-${index}`)}
-                        className="input"
                         value={line.side}
                         onChange={(e) =>
                           setLine(index, {
@@ -373,7 +369,7 @@ export function ManualEntryForm({
                       >
                         <option value="debit">{m.debit}</option>
                         <option value="credit">{m.credit}</option>
-                      </select>
+                      </Select>
                     </label>
                     <label>
                       <span>{t.manage.amount}</span>
@@ -453,41 +449,38 @@ export function ManualEntryForm({
               <>
                 <label>
                   <span>{m.from}</span>
-                  <select
+                  <Select
                     id={fid("from")}
-                    className="input"
                     value={form.fromAccountId}
                     onChange={(e) => update({ fromAccountId: e.target.value })}
                   >
                     <option value="">{t.manage.accountChoose}</option>
                     {accountOptions(payment)}
-                  </select>
+                  </Select>
                 </label>
                 <label>
                   <span>{m.to}</span>
-                  <select
+                  <Select
                     id={fid("to")}
-                    className="input"
                     value={form.toAccountId}
                     onChange={(e) => update({ toAccountId: e.target.value })}
                   >
                     <option value="">{t.manage.accountChoose}</option>
                     {accountOptions(payment)}
-                  </select>
+                  </Select>
                 </label>
               </>
             ) : (
               <label>
                 <span>{m.paymentAccount}</span>
-                <select
+                <Select
                   id={fid("account")}
-                  className="input"
                   value={form.accountId}
                   onChange={(e) => update({ accountId: e.target.value })}
                 >
                   <option value="">{t.manage.accountChoose}</option>
                   {accountOptions(payment)}
-                </select>
+                </Select>
               </label>
             )}
             <label>
