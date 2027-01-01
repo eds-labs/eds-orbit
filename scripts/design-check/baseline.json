@@ -4694,16 +4694,6 @@
     {
       "key": [
         "literal-radius",
-        "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerDraftField/select.className",
-        "Tailwind radius",
-        "rounded"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-radius",
         "apps/web/src/modules/crm/partner-finance-history.tsx",
         "FinanceHistoryPage/li.className",
         "Tailwind radius",
@@ -4786,16 +4776,6 @@
         "literal-radius",
         "apps/web/src/modules/crm/partner-workspace.tsx",
         "ScopedWorkspace/renderChildren/fallback/li.className",
-        "Tailwind radius",
-        "rounded"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-radius",
-        "apps/web/src/modules/crm/partner-workspace.tsx",
-        "ScopedWorkspace/select.className",
         "Tailwind radius",
         "rounded"
       ],
@@ -5038,16 +5018,6 @@
         "[\".bar\"]",
         "border-radius",
         "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-radius",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".row>a,.disclosure\"]",
-        "border-radius",
-        "7px"
       ],
       "count": 1
     },
@@ -9594,26 +9564,6 @@
     {
       "key": [
         "literal-size",
-        "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerDraftField/label.className",
-        "Tailwind size",
-        "min-h-11"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerDraftField/select.className",
-        "Tailwind size",
-        "min-h-11"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
         "apps/web/src/modules/crm/partner-finance-history.tsx",
         "FinanceHistoryPage/AppLink.className",
         "Tailwind size",
@@ -9788,16 +9738,6 @@
         "[\".moreSections\"]",
         "max-inline-size",
         "24rem"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/modules/crm/partner-workspace.tsx",
-        "ScopedWorkspace/select.className",
-        "Tailwind size",
-        "min-h-11"
       ],
       "count": 1
     },
@@ -11708,86 +11648,6 @@
         "[\".cards\"]",
         "grid-template-columns",
         "repeat(auto-fill,minmax(min(224px,100%),1fr))"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".open\"]",
-        "min-height",
-        "36px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\"@media (--orbit-shell-mobile)\",\".open,.options button,.row button,.star\"]",
-        "min-height",
-        "44px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\"@media (--orbit-shell-mobile)\",\".row button,.star\"]",
-        "min-width",
-        "44px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".chevron\"]",
-        "inline-size",
-        "30px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".row>a,.disclosure\"]",
-        "min-block-size",
-        "34px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".sidebarHeading\"]",
-        "min-block-size",
-        "44px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\"@media (--orbit-shell-mobile)\",\".chevron\"]",
-        "inline-size",
-        "44px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-size",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\"@media (--orbit-shell-mobile)\",\".row>a,.disclosure\"]",
-        "min-block-size",
-        "44px"
       ],
       "count": 1
     },
@@ -24645,59 +24505,9 @@
       "key": [
         "literal-spacing",
         "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerDraftField/label.className",
-        "Tailwind spacing",
-        "gap-1"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerDraftField/label.className",
-        "Tailwind spacing",
-        "gap-2"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerDraftField/select.className",
-        "Tailwind spacing",
-        "px-2"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerEditor/div.className",
-        "Tailwind spacing",
-        "gap-2"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-editor.tsx",
         "PartnerEditor/fieldset.className",
         "Tailwind spacing",
         "gap-3"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerEditor/form.className",
-        "Tailwind spacing",
-        "space-y-4"
       ],
       "count": 1
     },
@@ -25655,31 +25465,11 @@
       "key": [
         "literal-spacing",
         "apps/web/src/modules/crm/partner-workspace.tsx",
-        "ScopedWorkspace/form.className",
-        "Tailwind spacing",
-        "space-y-3"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.tsx",
         "ScopedWorkspace/label.className",
         "Tailwind spacing",
         "gap-1"
       ],
-      "count": 4
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.tsx",
-        "ScopedWorkspace/label.className",
-        "Tailwind spacing",
-        "gap-2"
-      ],
-      "count": 1
+      "count": 2
     },
     {
       "key": [
@@ -25728,16 +25518,6 @@
         "ScopedWorkspace/renderSection/dl.className",
         "Tailwind spacing",
         "gap-3"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/modules/crm/partner-workspace.tsx",
-        "ScopedWorkspace/select.className",
-        "Tailwind spacing",
-        "px-2"
       ],
       "count": 1
     },
@@ -29934,206 +29714,6 @@
     {
       "key": [
         "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".cards .open\"]",
-        "padding",
-        "8px 10px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".cards\"]",
-        "gap",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".list\"]",
-        "gap",
-        "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".open\"]",
-        "gap",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".open\"]",
-        "padding",
-        "6px 8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".options:not([hidden]),.status,.rename\"]",
-        "gap",
-        "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".options\"]",
-        "padding",
-        "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".rename\"]",
-        "gap",
-        "12px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".row\"]",
-        "padding-inline-end",
-        "2px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".status\"]",
-        "gap",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".filters:not(:empty)\"]",
-        "margin-block-start",
-        "6px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".filters:not(:empty)\"]",
-        "padding",
-        "10px 6px 6px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".row>a,.disclosure\"]",
-        "gap",
-        "7px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".row>a,.disclosure\"]",
-        "padding",
-        "4px 8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".sidebarHeading\"]",
-        "gap",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".sidebarHeading\"]",
-        "margin-block-end",
-        "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".sidebarHeading\"]",
-        "padding-inline",
-        "8px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".tree .children\"]",
-        "margin-inline-start",
-        "9px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".tree .children\"]",
-        "padding-inline-start",
-        "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".tree,.branch\"]",
-        "gap",
-        "4px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-spacing",
         "apps/web/src/platform/settings-center/sections/company-data.module.css",
         "[\".account\"]",
         "gap",
@@ -32078,26 +31658,6 @@
         "[\".popup\"]",
         "border-radius:--radius",
         "var(--radius,0.75rem)"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-theme-fallback",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".item\"]",
-        "border-radius:--radius",
-        "var(--radius,8px)"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-theme-fallback",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".open\"]",
-        "border-radius:--radius",
-        "var(--radius,8px)"
       ],
       "count": 1
     },
@@ -38254,16 +37814,6 @@
     {
       "key": [
         "literal-typography",
-        "apps/web/src/modules/crm/partner-editor.tsx",
-        "PartnerDraftField/p.className",
-        "Tailwind typography",
-        "text-sm"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-typography",
         "apps/web/src/modules/crm/partner-finance-history.tsx",
         "FinanceHistoryPage/p.className",
         "Tailwind typography",
@@ -39328,56 +38878,6 @@
         "[\"@media (max-width:760px)\",\".filters input,.filters select\"]",
         "font-size",
         "16px"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-typography",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".note\"]",
-        "font-size",
-        "0.875rem"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-typography",
-        "apps/web/src/platform/erp/favorites.module.css",
-        "[\".open\"]",
-        "line-height",
-        "1.35"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-typography",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".disclosure\"]",
-        "font-weight",
-        "650"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-typography",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".row>a[aria-current]\"]",
-        "font-weight",
-        "650"
-      ],
-      "count": 1
-    },
-    {
-      "key": [
-        "literal-typography",
-        "apps/web/src/platform/erp/navigation.module.css",
-        "[\".sidebarHeading\"]",
-        "font-size",
-        "0.875rem"
       ],
       "count": 1
     },
