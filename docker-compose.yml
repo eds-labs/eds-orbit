@@ -234,6 +234,7 @@ services:
     <<: *runtime
     environment:
       <<: *api-environment
+      ORBIT_COMMERCE: &commerce-enabled ${ORBIT_COMMERCE:-false}
       ORBIT_ERP_DATA_TRANSFER_PROJECTS: ${ORBIT_ERP_DATA_TRANSFER_PROJECTS:-}
       ORBIT_SALES_CROSS_BORDER_PROJECT_ID: ${ORBIT_SALES_CROSS_BORDER_PROJECT_ID:-}
       ORBIT_SALES_VIES_PROJECT_ID: ${ORBIT_SALES_VIES_PROJECT_ID:-}
@@ -260,7 +261,9 @@ services:
   worker:
     <<: *runtime
     command: ["node_modules/.bin/tsx", "apps/worker/src/main.ts"]
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      ORBIT_COMMERCE: *commerce-enabled
     networks:
       - database
       - egress
@@ -287,6 +290,7 @@ services:
     command: ["node_modules/.bin/tsx", "apps/api/src/mcp-main.ts"]
     environment:
       <<: *api-environment
+      ORBIT_COMMERCE: *commerce-enabled
       # Fixed: expose, healthcheck and SERVICE_URL_MCP_4312 name this port.
       MCP_PORT: "4312"
       ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT: ${ORBIT_SEO_MCP_PROVIDER_KEYWORD_TEXT:-false}
