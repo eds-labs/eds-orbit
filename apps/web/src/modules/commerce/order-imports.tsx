@@ -169,7 +169,7 @@ function ChannelOrderMappings({ path, projectId, isOwner, t }: {
       ? `/projects/${projectId}/sales/customers?q=${encodeURIComponent(query.trim())}&pageSize=15` : null,
   );
   const methods = useResource<{ items: { id: string; name: string; kind?: string; archivedAt?: string | null }[] }>(
-    isOwner && kind !== "customer" ? `/projects/${projectId}/finance/${kind === "shipping" ? "sales/shipping-method-options" : "payment-conditions"}` : null,
+    isOwner && kind !== "customer" ? `/projects/${projectId}/finance/${kind === "shipping" ? "sales/shipping-method-options" : "payment-conditions?kind=method"}` : null,
   );
   const action = useOrderAction();
   const flags = {
