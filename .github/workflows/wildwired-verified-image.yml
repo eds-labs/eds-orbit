@@ -1,0 +1,37 @@
+name: Wildwired payment verified Orbit image
+on:
+  push:
+    branches: [codex/wildwired-payment-build-20270102]
+permissions:
+  contents: read
+jobs:
+  runner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate release inputs and build Linux AMD64
+        run: |
+          set -euo pipefail
+          mkdir -p .runtime/wildwired-image
+          schema=$(sh scripts/check-pve-schema.sh --print-hash)
+          test "$schema" = e588a3470d463a9c699935cf3cbf976e467fb0d80fcae514c73ba5cfe2b1a1e1
+          export ORBIT_APPROVED_SCHEMA_SHA256="$schema"
+          sh scripts/check-pve-schema.sh
+          find apps packages scripts infra/Dockerfile infra/backup package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json patches .dockerignore -type f -exec sha256sum {} + | LC_ALL=C sort | sha256sum | cut -d ' ' -f1 > .runtime/wildwired-image/source.sha256
+          docker build --platform linux/amd64 --target runner -f infra/Dockerfile -t eds-orbit:wildwired-payment-20270102 .
+          docker image inspect eds-orbit:wildwired-payment-20270102 --format '{{.Architecture}} {{.Id}}' > .runtime/wildwired-image/runner.id
+          grep -Eq '^amd64 sha256:[0-9a-f]{64}$' .runtime/wildwired-image/runner.id
+          docker save eds-orbit:wildwired-payment-20270102 | gzip -1 > .runtime/wildwired-image/runner.tar.gz
+          cd .runtime/wildwired-image
+          sha256sum runner.tar.gz > runner.tar.gz.sha256
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wildwired-orbit-runner
+          path: .runtime/wildwired-image/*
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
