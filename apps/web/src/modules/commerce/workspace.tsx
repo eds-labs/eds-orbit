@@ -177,8 +177,10 @@ function KeyManagement({ installation }: { installation: Row }) {
   const act = useAction();
   const [token, setToken] = useState<string | null>(null);
   const [previous, setPrevious] = useState<KeyList["items"][number] | null>(null);
+  const supportsOrders = useShell().features?.commerceOrderImport === true;
+  const grantCapabilities = supportsOrders ? [...controlCapabilities, ...orderCapabilities] : controlCapabilities;
   const grantableChannels = (channels.data?.items ?? []).flatMap((row) => {
-    const capabilities = controlCapabilities.filter((cap) =>
+    const capabilities = grantCapabilities.filter((cap) =>
       installation.capabilities?.includes(cap) && row.capabilities?.includes(cap),
     );
     return capabilities.length ? [{ row, capabilities }] : [];

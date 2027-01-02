@@ -6,6 +6,7 @@ import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { can } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../platform/shared.ts";
+import { permitsOrderIntake } from "./order-intake-target.ts";
 import { COMMERCE_READ } from "./permissions.ts";
 import { commerceScopes, lifecycleScopes } from "./scopes.ts";
 
@@ -113,6 +114,8 @@ export async function requireCommerceChannel(
   if (!channel || !grant) throw notFound();
   const effective = effectiveChannelCapabilities(principal, installation, channel, grant);
   if (capability && !effective.includes(capability)) throw notFound();
+  if (capability && ["orders.read", "orders.write", "order_retry.write", "order_mappings.read"].includes(capability) &&
+      !permitsOrderIntake(principal.scope.projectId, channelId)) throw notFound();
   return { channel, installation, effective };
 }
 

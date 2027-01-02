@@ -278,6 +278,7 @@ const baseConfigSchema = z.object({
   ORBIT_COMMERCE_CHANNEL_STOCK: z.enum(["false", "true"]).default("false"),
   ORBIT_COMMERCE_STOCK_SIMULATOR: z.enum(["false", "true"]).default("false"),
   ORBIT_COMMERCE_ORDER_IMPORT: z.enum(["false", "true"]).default("false"),
+  ORBIT_COMMERCE_ORDER_IMPORT_TARGET: z.union([z.literal(""), z.templateLiteral([z.uuid(), "/", z.uuid()])]).default(""),
   ORBIT_COMMERCE_ORDER_LIFECYCLE: z.enum(["false", "true"]).default("false"),
   ORBIT_COMMERCE_ORDER_HANDOFF: z.enum(["false", "true"]).default("false"),
   ORBIT_LOGISTICS: z.enum(["false", "true"]).optional(),

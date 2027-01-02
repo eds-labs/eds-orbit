@@ -146,6 +146,8 @@ x-api-environment: &api-environment
   # Channel content and released prices retain their per-channel authorization.
   ORBIT_COMMERCE_CHANNEL_CONTENT: ${ORBIT_COMMERCE_CHANNEL_CONTENT:-false}
   ORBIT_COMMERCE_CHANNEL_PRICING: ${ORBIT_COMMERCE_CHANNEL_PRICING:-false}
+  ORBIT_COMMERCE_ORDER_IMPORT: ${ORBIT_COMMERCE_ORDER_IMPORT:-false}
+  ORBIT_COMMERCE_ORDER_IMPORT_TARGET: ${ORBIT_COMMERCE_ORDER_IMPORT_TARGET:-}
   # Outbound webhooks to project endpoints (ADR 0029): off until its rollout is approved.
   ORBIT_WEBHOOKS: ${ORBIT_WEBHOOKS:-false}
   # Marketing module for the whole installation (ADR 0015): on by default.

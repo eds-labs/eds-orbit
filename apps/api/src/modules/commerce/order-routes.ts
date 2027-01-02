@@ -15,7 +15,8 @@ import { authorize, PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError } from "../../platform/shared.ts";
 import { commerceTenant, requireCommerceChannel } from "./contract.ts";
 import { COMMERCE_MANAGE, COMMERCE_READ } from "./permissions.ts";
-import { commerceNotFound, readChannel } from "./records.ts";
+import { orderIntakeTarget, permitsOrderIntake } from "./order-intake-target.ts";
+import { commerceNotFound, readChannel, recordProfile } from "./records.ts";
 import { finishMachine, machineOptions, writeMachine } from "./routes.ts";
 import {
   acceptOrder, orderImportEnabled, orderPolicy, orderReceipt, orderStatus, receiptView, retryOrder,
@@ -141,11 +142,30 @@ export const commerceOrderRoutes: RoutesContribution = ({ app, auth }) => {
   }));
   app.put(`${native}/policy`, (req) => member(req, true, async (tx, scope) => {
     const channelId = id(req, "channelId");
-    await readChannel(tx, scope, channelId);
+    const target = orderIntakeTarget();
+    if (!permitsOrderIntake(scope.projectId, channelId, target)) throw commerceNotFound();
+    const channel = await readChannel(tx, scope, channelId);
     const where = { ...commerceTenant(scope), channelId };
     const { expectedRevision, ...policy } = commerceOrderPolicyInput.parse(req.body);
     const prior = await tx.commerceOrderPolicy.findFirst({ where });
     if ((prior?.version ?? 0) !== expectedRevision) throw new DomainError("STALE_VERSION", 409);
+    if (target && policy.enabled) {
+      const installation = channel.account.installation;
+      const declarations = ["channel.read", "orders.read", "orders.write"];
+      const addDeclarations = (existing: string[]) => [...new Set([...existing, ...declarations])].sort();
+      const tenant = commerceTenant(scope);
+      if (declarations.some((capability) => !installation.capabilities.includes(capability))) {
+        await tx.commerceInstallation.update({ where: { ...tenant, id: installation.id }, data: {
+          capabilities: addDeclarations(installation.capabilities), revision: { increment: 1 },
+        } });
+      }
+      if (declarations.some((capability) => !channel.capabilities.includes(capability))) {
+        const updated = await tx.commerceChannel.update({ where: { ...tenant, id: channelId }, data: {
+          capabilities: addDeclarations(channel.capabilities), revision: { increment: 1 },
+        } });
+        await recordProfile(tx, updated);
+      }
+    }
     const row = prior
       ? await tx.commerceOrderPolicy.update({ where: { id: prior.id }, data: { policy, version: { increment: 1 } } })
       : await tx.commerceOrderPolicy.create({ data: { ...ids(scope), ...where, policy } });
